@@ -1,0 +1,94 @@
+---
+// 文字ツール（TextTool）の共通の画面。定義から入力欄と設定を作る。動きは src/lib/text-tool-client.ts。
+import { defaultOptions, type OptionValues, type TextTool } from '../tools/types';
+
+interface Props {
+  tool: TextTool;
+  /** 入口ページの設定。最初から選んでおく値。 */
+  preset: OptionValues;
+}
+
+const { tool, preset } = Astro.props;
+const initial = { ...defaultOptions(tool.options), ...preset };
+const checkboxes = tool.options.filter((o) => o.kind === 'checkbox');
+const others = tool.options.filter((o) => o.kind !== 'checkbox');
+---
+
+<div id="text-tool" data-slug={tool.slug}>
+  {
+    tool.input && (
+      <div class="field">
+        <label for="tt-input">{tool.input.label}</label>
+        <textarea id="tt-input" spellcheck="false" placeholder={tool.input.placeholder} />
+      </div>
+    )
+  }
+
+  {
+    others.length > 0 && (
+      <div class="row">
+        {others.map((o) => (
+          <div class="field">
+            <label for={`opt-${o.id}`}>{o.label}</label>
+            {o.kind === 'select' && (
+              <select id={`opt-${o.id}`}>
+                {o.choices.map((c) => (
+                  <option value={c.value} selected={c.value === initial[o.id]}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            )}
+            {o.kind === 'text' && (
+              <input type="text" id={`opt-${o.id}`} value={String(initial[o.id])} placeholder={o.placeholder} />
+            )}
+            {o.kind === 'number' && (
+              <input type="number" id={`opt-${o.id}`} value={String(initial[o.id])} min={o.min} max={o.max} />
+            )}
+            {o.note && <p class="field-note">{o.note}</p>}
+          </div>
+        ))}
+      </div>
+    )
+  }
+
+  {
+    checkboxes.length > 0 && (
+      <div class="field checks">
+        {checkboxes.map((o) => (
+          <label>
+            <input type="checkbox" id={`opt-${o.id}`} checked={initial[o.id] === true} />
+            {o.label}
+          </label>
+        ))}
+      </div>
+    )
+  }
+
+  <p class="message" id="tt-error" role="alert" hidden></p>
+
+  <section id="tt-result" hidden>
+    <h2>{tool.output.label}</h2>
+    <div class="message" id="tt-notes" role="status" hidden><ul></ul></div>
+    <pre class="preview" id="tt-output" tabindex="0" aria-label={tool.output.label}></pre>
+    <p class="field-note" id="tt-truncated" hidden></p>
+    <div class="actions">
+      <button type="button" class="primary" id="tt-copy">結果をコピー</button>
+      <button type="button" id="tt-save">ファイルに保存</button>
+    </div>
+    <p class="field-note" id="tt-status" role="status"></p>
+  </section>
+</div>
+
+<script>
+  import { startTextTool } from '../lib/text-tool-client';
+
+  startTextTool().catch((error: unknown) => {
+    console.error(error);
+    const box = document.getElementById('tt-error');
+    if (box) {
+      box.textContent = 'ツールを読み込めませんでした。ページを読み込み直してください。';
+      box.hidden = false;
+    }
+  });
+</script>

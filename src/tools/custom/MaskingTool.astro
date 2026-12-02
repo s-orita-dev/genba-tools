@@ -1,17 +1,10 @@
 ---
 import FileDrop from '../../components/FileDrop.astro';
-import Base from '../../layouts/Base.astro';
 import { DETECTORS } from '../../lib/masking/masking';
-import { getTool } from '../../tools/registry';
 
-const tool = getTool('masking');
 // 「指定した語」は下の入力欄で決めるので、チェックボックスには出さない。
 const choosable = DETECTORS.filter((d) => d.kind !== 'word');
 ---
-
-<Base title={tool.name} description={tool.summary}>
-  <h1>{tool.name}</h1>
-  <p class="lead">{tool.summary}</p>
 
   <fieldset class="field mode">
     <legend>すること</legend>
@@ -84,7 +77,6 @@ const choosable = DETECTORS.filter((d) => d.kind !== 'word');
       <p class="field-note" id="copy-restored-status" role="status"></p>
     </section>
   </section>
-</Base>
 
 <style>
   /* 「伏せる」と「元に戻す」の切り替え。このツールにしか無い部品。 */

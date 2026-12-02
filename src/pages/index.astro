@@ -1,6 +1,11 @@
 ---
 import Base from '../layouts/Base.astro';
 import { TOOLS } from '../tools/registry';
+import { CATEGORIES, type CategoryId } from '../tools/types';
+
+const groups = (Object.keys(CATEGORIES) as CategoryId[])
+  .map((id) => ({ id, label: CATEGORIES[id].label, tools: TOOLS.filter((t) => t.category === id) }))
+  .filter((group) => group.tools.length > 0);
 ---
 
 <Base
@@ -14,27 +19,67 @@ import { TOOLS } from '../tools/registry';
     </p>
   </section>
 
-  <h2>ツール</h2>
-  <ul class="tool-list">
-    {
-      TOOLS.map((tool) => (
-        <li>
-          {tool.status === 'ready' ? (
-            <a class="tool-name" href={`/tools/${tool.slug}/`}>
-              {tool.name}
-            </a>
-          ) : (
-            <span class="tool-name">
-              {tool.name}
-              <span class="tool-planned">準備中</span>
-            </span>
-          )}
-          <p>{tool.summary}</p>
-        </li>
-      ))
-    }
-  </ul>
+  <div class="field search">
+    <label for="search">ツールを探す</label>
+    <input type="text" id="search" placeholder="例: 全角、CSV、文字化け" autocomplete="off" />
+  </div>
+  <p class="field-note" id="search-empty" role="status" hidden>
+    見つかりませんでした。別の言葉で探してください。
+  </p>
+
+  {
+    groups.map((group) => (
+      <section class="group">
+        <h2>{group.label}</h2>
+        <ul class="tool-list">
+          {group.tools.map((tool) => (
+            <li
+              data-search={[tool.name, tool.summary, ...tool.entries.map((e) => e.title)].join(' ').toLowerCase()}
+            >
+              <a class="tool-name" href={`/tools/${tool.slug}/`}>
+                {tool.name}
+              </a>
+              <p>{tool.summary}</p>
+              {tool.entries.length > 0 && (
+                <ul class="entry-links">
+                  {tool.entries.map((entry) => (
+                    <li>
+                      <a href={`/tools/${tool.slug}/${entry.slug}/`}>{entry.title}</a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))
+  }
 </Base>
+
+<script>
+  import { el } from '../lib/ui';
+
+  const search = el<HTMLInputElement>('search');
+  const empty = el('search-empty');
+  const items = Array.from(document.querySelectorAll<HTMLLIElement>('.tool-list > li'));
+  const groups = Array.from(document.querySelectorAll<HTMLElement>('.group'));
+
+  function filter(): void {
+    // 空白で区切った語を、すべて含むツールだけを残す。
+    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+    for (const item of items) {
+      const text = item.dataset.search ?? '';
+      item.hidden = !words.every((word) => text.includes(word));
+    }
+    for (const group of groups) {
+      group.hidden = group.querySelectorAll('.tool-list > li:not([hidden])').length === 0;
+    }
+    empty.hidden = items.some((item) => !item.hidden);
+  }
+
+  search.addEventListener('input', filter);
+</script>
 
 <style>
   .hero {
@@ -48,6 +93,15 @@ import { TOOLS } from '../tools/registry';
     margin-bottom: 1rem;
   }
 
+  .search {
+    margin-top: 2rem;
+  }
+
+  .search input {
+    width: 100%;
+    padding: 0.625rem 0.75rem;
+  }
+
   .tool-list {
     list-style: none;
     margin: 0;
@@ -55,7 +109,7 @@ import { TOOLS } from '../tools/registry';
     border-top: 1px solid var(--grid);
   }
 
-  .tool-list li {
+  .tool-list > li {
     padding: 1rem 0;
     border-bottom: 1px solid var(--grid);
   }
@@ -70,12 +124,13 @@ import { TOOLS } from '../tools/registry';
     font-size: 1.0625rem;
   }
 
-  .tool-planned {
-    margin-left: 0.5rem;
-    padding: 0.125rem 0.5rem;
-    border: 1px solid var(--grid);
-    font-size: 0.75rem;
-    font-weight: 400;
-    color: var(--ink-soft);
+  .entry-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.125rem 1.25rem;
+    list-style: none;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    font-size: 0.875rem;
   }
 </style>

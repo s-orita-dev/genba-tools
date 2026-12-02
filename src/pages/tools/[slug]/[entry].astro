@@ -1,0 +1,12 @@
+---
+import ToolPage from '../../../components/ToolPage.astro';
+import { TOOLS } from '../../../tools/registry';
+
+export function getStaticPaths() {
+  return TOOLS.flatMap((tool) => tool.entries.map((entry) => ({ params: { slug: tool.slug, entry: entry.slug } })));
+}
+
+const { slug, entry } = Astro.params;
+---
+
+<ToolPage slug={slug} entrySlug={entry} />

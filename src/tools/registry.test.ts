@@ -1,9 +1,6 @@
-import { existsSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { TOOLS } from './registry';
-
-const pagePath = (slug: string) => fileURLToPath(new URL(`../pages/tools/${slug}.astro`, import.meta.url));
+import { TEXT_TOOLS, TOOLS } from './registry';
+import { CATEGORIES, defaultOptions } from './types';
 
 describe('ツールの登録簿', () => {
   it('slug が重複していない', () => {
@@ -11,11 +8,45 @@ describe('ツールの登録簿', () => {
     expect(new Set(slugs).size).toBe(slugs.length);
   });
 
-  it.each(TOOLS.filter((t) => t.status === 'ready'))('公開中の $slug にはページがある', ({ slug }) => {
-    expect(existsSync(pagePath(slug))).toBe(true);
+  it.each(TOOLS.map((t) => [t.slug, t] as const))('%s: 分類が決まっていて、名前と説明がある', (_slug, tool) => {
+    expect(Object.keys(CATEGORIES)).toContain(tool.category);
+    expect(tool.name).not.toBe('');
+    expect(tool.summary).not.toBe('');
   });
 
-  it.each(TOOLS.filter((t) => t.status === 'planned'))('準備中の $slug にはまだページが無い', ({ slug }) => {
-    expect(existsSync(pagePath(slug))).toBe(false);
+  it.each(TOOLS.map((t) => [t.slug, t] as const))('%s: 入口ページの slug が重複していない', (_slug, tool) => {
+    const slugs = tool.entries.map((e) => e.slug);
+    expect(new Set(slugs).size).toBe(slugs.length);
+  });
+});
+
+describe.each(TEXT_TOOLS.map((t) => [t.slug, t] as const))('文字ツール %s', (_slug, tool) => {
+  const defaults = defaultOptions(tool.options);
+
+  it('設定の id が重複していない', () => {
+    const ids = tool.options.map((o) => o.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('選択肢の最初の値が、選択肢の中にある', () => {
+    for (const option of tool.options) {
+      if (option.kind === 'select') expect(option.choices.map((c) => c.value)).toContain(option.default);
+    }
+  });
+
+  it('入口ページの設定は、定義にある id と、同じ型の値だけを使う', () => {
+    for (const entry of tool.entries) {
+      for (const [id, value] of Object.entries(entry.preset)) {
+        expect(defaults, `${entry.slug} の ${id}`).toHaveProperty(id);
+        expect(typeof value, `${entry.slug} の ${id}`).toBe(typeof defaults[id]);
+      }
+    }
+  });
+
+  it('最初の設定と、どの入口ページの設定でも、例外を投げずに結果を返す', () => {
+    for (const preset of [{}, ...tool.entries.map((e) => e.preset)]) {
+      const result = tool.run('', { ...defaults, ...preset });
+      expect(typeof result.ok).toBe('boolean');
+    }
   });
 });

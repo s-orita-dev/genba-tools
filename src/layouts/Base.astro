@@ -239,7 +239,8 @@ const fullTitle = title === SITE_NAME ? SITE_NAME : `${title} | ${SITE_NAME}`;
   select,
   button,
   textarea,
-  input[type='text'] {
+  input[type='text'],
+  input[type='number'] {
     font: inherit;
     color: var(--ink);
     background: var(--field);
@@ -301,5 +302,25 @@ const fullTitle = title === SITE_NAME ? SITE_NAME : `${title} | ${SITE_NAME}`;
 
   .message ul {
     padding-left: 1.25rem;
+  }
+
+  /* チェックボックスを横に並べる。 */
+  .checks label {
+    display: inline-block;
+    margin-right: 1.25rem;
+    font-size: 1rem;
+    color: var(--ink);
+  }
+
+  /* 主な操作のボタンの横に、ほかのボタンを並べる。 */
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .actions button {
+    margin-top: 1.5rem;
   }
 </style>

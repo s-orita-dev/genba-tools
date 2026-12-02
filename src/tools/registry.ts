@@ -1,37 +1,27 @@
-export type ToolStatus = 'ready' | 'planned';
+import { CUSTOM_TOOLS } from './custom';
+import type { TextTool, ToolMeta } from './types';
 
-export interface ToolMeta {
-  /** URL と、src/pages/tools/ のファイル名に使う。 */
-  slug: string;
-  name: string;
-  summary: string;
-  status: ToolStatus;
-}
+// src/tools/text/ に置いたファイルは、ここで自動的に登録される。1 ツール 1 ファイルなので、
+// ツールを足すときに共有のファイルを書き換える必要がない。
+const textModules = import.meta.glob<{ tool: TextTool }>(['./text/*.ts', '!./text/*.test.ts'], { eager: true });
 
-// 一覧ページと各ツールのページは、この表だけを見る。ツールを足すときはここに 1 行足す。
-export const TOOLS: readonly ToolMeta[] = [
-  {
-    slug: 'encoding',
-    name: '文字コードの判定と変換',
-    summary: 'Shift_JIS・UTF-8・BOM の有無を判定し、文字化けした CSV やテキストを別の文字コードで保存し直します。',
-    status: 'ready',
-  },
-  {
-    slug: 'masking',
-    name: 'ログのマスキング',
-    summary: 'IP アドレス・メールアドレス・キーなどを仮の値に置き換えます。対応表で元に戻せます。',
-    status: 'ready',
-  },
-  {
-    slug: 'excel-to-markdown',
-    name: 'Excel の表を Markdown に変換',
-    summary: '設計書の表を Markdown にして、AI やレビューに渡しやすくします。',
-    status: 'ready',
-  },
-];
+export const TEXT_TOOLS: readonly TextTool[] = Object.entries(textModules).map(([path, module]) => {
+  const fileSlug = path.replace(/^\.\/text\/(.+)\.ts$/, '$1');
+  // 画面側はファイル名からツールを読み込むので、食い違いはここで止める。
+  if (module.tool.slug !== fileSlug) {
+    throw new Error(`${path} の slug（${module.tool.slug}）がファイル名と合っていません`);
+  }
+  return module.tool;
+});
+
+export const TOOLS: readonly ToolMeta[] = [...CUSTOM_TOOLS, ...TEXT_TOOLS];
 
 export function getTool(slug: string): ToolMeta {
   const tool = TOOLS.find((t) => t.slug === slug);
   if (!tool) throw new Error(`登録簿に無いツールです: ${slug}`);
   return tool;
+}
+
+export function getTextTool(slug: string): TextTool | undefined {
+  return TEXT_TOOLS.find((t) => t.slug === slug);
 }

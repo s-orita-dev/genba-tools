@@ -1,14 +1,7 @@
 ---
 import FileDrop from '../../components/FileDrop.astro';
-import Base from '../../layouts/Base.astro';
-import { getTool } from '../../tools/registry';
 
-const tool = getTool('excel-to-markdown');
 ---
-
-<Base title={tool.name} description={tool.summary}>
-  <h1>{tool.name}</h1>
-  <p class="lead">{tool.summary}</p>
 
   <FileDrop
     id="drop"
@@ -49,7 +42,6 @@ const tool = getTool('excel-to-markdown');
     </div>
     <p class="field-note" id="done" role="status"></p>
   </section>
-</Base>
 
 <script>
   import { sheetsToMarkdown, type SheetGrid } from '../../lib/excel-to-markdown/markdown';

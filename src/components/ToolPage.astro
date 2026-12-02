@@ -1,0 +1,69 @@
+---
+// ツールのページと、用途別の入口ページの共通の中身。
+import Base from '../layouts/Base.astro';
+import EncodingTool from '../tools/custom/EncodingTool.astro';
+import ExcelToMarkdownTool from '../tools/custom/ExcelToMarkdownTool.astro';
+import MaskingTool from '../tools/custom/MaskingTool.astro';
+import { getTextTool, getTool } from '../tools/registry';
+import TextToolPage from './TextToolPage.astro';
+
+interface Props {
+  slug: string;
+  entrySlug?: string;
+}
+
+// 専用の画面を持つツールの部品。src/tools/custom.ts の slug と合わせる。
+const CUSTOM_COMPONENTS = {
+  encoding: EncodingTool,
+  masking: MaskingTool,
+  'excel-to-markdown': ExcelToMarkdownTool,
+} as const;
+
+const { slug, entrySlug } = Astro.props;
+const tool = getTool(slug);
+const entry = entrySlug ? tool.entries.find((e) => e.slug === entrySlug) : undefined;
+if (entrySlug && !entry) throw new Error(`${slug} に入口ページ ${entrySlug} がありません`);
+
+const textTool = getTextTool(slug);
+const Custom = slug in CUSTOM_COMPONENTS ? CUSTOM_COMPONENTS[slug as keyof typeof CUSTOM_COMPONENTS] : undefined;
+if (!textTool && !Custom) throw new Error(`${slug} の画面の部品が ToolPage.astro の表にありません`);
+
+const preset = entry?.preset ?? {};
+const others = tool.entries.filter((e) => e !== entry);
+---
+
+<Base title={entry?.title ?? tool.name} description={entry?.summary ?? tool.summary}>
+  <h1>{entry?.title ?? tool.name}</h1>
+  <p class="lead">{entry?.summary ?? tool.summary}</p>
+  {
+    entry && (
+      <p class="field-note">
+        「<a href={`/tools/${tool.slug}/`}>{tool.name}</a>」を、この用途の設定で開いています。
+      </p>
+    )
+  }
+
+  {textTool ? <TextToolPage tool={textTool} preset={preset} /> : Custom && <Custom preset={preset} />}
+
+  {
+    others.length > 0 && (
+      <>
+        <h2>用途から開く</h2>
+        <ul class="entries">
+          {others.map((e) => (
+            <li>
+              <a href={`/tools/${tool.slug}/${e.slug}/`}>{e.title}</a>
+            </li>
+          ))}
+        </ul>
+      </>
+    )
+  }
+</Base>
+
+<style>
+  .entries {
+    margin: 0;
+    padding-left: 1.25rem;
+  }
+</style>

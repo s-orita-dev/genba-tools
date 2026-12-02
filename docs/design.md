@@ -11,13 +11,45 @@
 5. **画面に出す文字は `textContent` で入れる。** `innerHTML` は使わない。
 6. **例外を握りつぶさない。** 利用者には何が起きたかと次にすることを伝え、`console.error` に元の例外を残す。
 
-## ツールを足す手順
+## ツールの 2 つの形
 
-1. `src/tools/registry.ts` の該当行を `status: 'ready'` にする（行が無ければ足す）。
-2. `src/lib/<ツール名>/` に処理とテストを書く。
-3. `src/pages/tools/<slug>.astro` に画面を作る。`slug` は登録簿と同じにする。
+作るツールの計画は `docs/catalog.md` にある。ツールには 2 つの形がある。
 
-`npm test`、`npm run check`、`npm run build` がすべて通ること。
+**文字のツール**は、文字を入れると文字が出るもの。`src/tools/text/<slug>.ts` に 1 ファイルで書く。画面は共通の部品が定義から作るので、書くのは次の 2 つだけ。
+
+- `export const tool: TextTool`（`src/tools/types.ts`）。名前、説明、分類、入力欄、設定、変換の関数 `run`、入口ページを 1 か所に書く。
+- `src/tools/text/<slug>.test.ts`。`run` の入力と出力を確かめる。
+
+ファイルを置けば登録される。共有のファイルは書き換えない。手本は `src/tools/text/zenkaku-hankaku.ts`。
+
+`run` の決まり:
+
+- DOM に触らない。同じ入力と設定なら、同じ結果を返す。
+- 受け付けられない入力は、例外ではなく `{ ok: false, message }` で返す。`message` には、何が起きたかと次にすることを書く。
+- 結果と一緒に知らせたいこと（「3 文字は変換できませんでした」など）は `notes` に入れる。
+- 設定は `optString`・`optBoolean`・`optNumber` で取り出す。
+- 現在の日時や乱数に頼るときは、設定で受け取れるようにして、テストで固定できるようにする。
+
+**専用の画面を持つツール**は、ファイルを読むもの、入力が 2 つあるもの、表で結果を見せるものなど、上の形に収まらないもの。次の 3 か所に書く。
+
+1. `src/lib/<slug>/` に処理とテスト。
+2. `src/tools/custom/<Name>Tool.astro` に画面。ページの外枠と見出しは書かない（`ToolPage.astro` が出す）。入口ページの設定は `preset` で受け取る。
+3. `src/tools/custom.ts` に名前・説明・分類・入口ページを足し、`src/components/ToolPage.astro` の表に部品を足す。
+
+手本は `src/tools/custom/EncodingTool.astro`。
+
+## 入口ページ
+
+1 つのツールを、用途別の設定で開くページ。`entries` に書くと `/tools/<slug>/<入口の slug>/` にできる。
+
+- 題名は、検索する人の言葉で書く（「Shift_JIS を UTF-8 に変換」）。ツールの名前の言い換えにしない。
+- 説明は、その用途で何が起きるかを 1〜2 文で書く。
+- 開いた人がそのまま使える設定にする。設定を変えないと目的を果たせない入口ページは作らない。
+- 1 つのツールに 2〜4 個を目安にする。中身の同じページを言葉だけ変えて増やさない。
+
+## 終わりの条件
+
+`npm test`、`npm run check`、`npm run build` がすべて通ること。`npm test` には、決まりの自動チェック（`src/rules.test.ts`）と、登録簿の検査（`src/tools/registry.test.ts`）が入っている。そのうえで、実際の画面で操作して確かめる。
 
 ## 画面の部品
 
@@ -37,7 +69,7 @@
 
 DOM の道具は `src/lib/ui.ts` にある（`el`、`formatSize`、`saveFile`、`copyText`、`wireFileDrop`）。同じものを各ページに書かない。足りない道具は `ui.ts` に足す。
 
-手本は `src/pages/tools/encoding.astro`。
+文字のツールは、これらの部品を共通の画面が使うので、自分では書かない。
 
 ## 画面の流れ
 

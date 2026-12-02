@@ -4,11 +4,7 @@
 
 ## ツール
 
-| ツール | 状態 |
-|---|---|
-| 文字コードの判定と変換 | 公開中 |
-| ログのマスキング | 公開中 |
-| Excel の表を Markdown に変換 | 公開中 |
+作るツール 40 個の計画と今の状態は [docs/catalog.md](docs/catalog.md) にあります。設計とデザインの決まりは [docs/design.md](docs/design.md) にあります。
 
 ## 開発
 
@@ -34,22 +30,18 @@ npm run build
 ## 仕組み
 
 - Astro の静的サイトです。サーバー側の処理はありません。外部のフォントやスクリプトも読み込みません。
-- ツールは `src/tools/registry.ts` の表に 1 行足して登録します。一覧ページはこの表から作ります。
-- 各ツールの処理は `src/lib/<ツール名>/` に、画面に依存しない関数として置き、vitest でテストします。
-- 画面は `src/pages/tools/<slug>.astro` に置きます。
+- 文字を入れると文字が出るツールは、`src/tools/text/` に 1 ファイルで書きます。画面は共通の部品が作ります。
+- ファイルを読むなどの専用の画面を持つツールは、`src/tools/custom/` に画面を、`src/lib/` に処理を置きます。
+- 1 つのツールに、用途別の設定で開く入口ページを複数付けられます。
 
 ```mermaid
 flowchart LR
-  R[registry.ts<br/>ツールの表] --> I[index.astro<br/>一覧]
-  R --> P[tools/encoding.astro<br/>画面]
-  P --> L[lib/encoding<br/>判定と変換]
-  L --> E[encoding-japanese]
+  T[tools/text/*.ts<br/>文字のツール] --> R[registry.ts<br/>登録簿]
+  C[tools/custom.ts<br/>専用の画面のツール] --> R
+  R --> I[index.astro<br/>一覧と検索]
+  R --> P[ToolPage.astro<br/>ツールと入口ページ]
+  P --> G[TextToolPage.astro<br/>共通の画面]
+  P --> S[tools/custom/*.astro<br/>専用の画面]
 ```
 
-## ツールを足す手順
-
-1. `src/tools/registry.ts` に 1 行足す（最初は `status: 'planned'`）。
-2. `src/lib/<ツール名>/` に処理とテストを書く。
-3. `src/pages/tools/<slug>.astro` に画面を作り、`status` を `'ready'` にする。
-
-`registry.test.ts` が、公開中のツールにページがあることを確かめます。
+ツールの足し方は [docs/design.md](docs/design.md) の「ツールの 2 つの形」にあります。

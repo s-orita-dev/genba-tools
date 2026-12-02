@@ -1,15 +1,17 @@
 ---
 import FileDrop from '../../components/FileDrop.astro';
-import Base from '../../layouts/Base.astro';
 import { ENCODINGS, ENCODING_IDS } from '../../lib/encoding/encoding';
-import { getTool } from '../../tools/registry';
+import type { OptionValues } from '../types';
 
-const tool = getTool('encoding');
+interface Props {
+  /** 入口ページの設定。to（変換先。same は読み込んだ文字コードのまま）と newline。 */
+  preset: OptionValues;
+}
+
+const { preset } = Astro.props;
 ---
 
-<Base title={tool.name} description={tool.summary}>
-  <h1>{tool.name}</h1>
-  <p class="lead">{tool.summary}</p>
+<div id="encoding-preset" data-to={preset.to} data-newline={preset.newline} hidden></div>
 
   <FileDrop id="drop" note="CSV・テキスト・ログなど。50 MB まで。" />
 
@@ -62,7 +64,6 @@ const tool = getTool('encoding');
     <button type="button" class="primary" id="save">変換して保存</button>
     <p class="field-note" id="saved" role="status"></p>
   </section>
-</Base>
 
 <script>
   import {
@@ -160,8 +161,16 @@ const tool = getTool('encoding');
       ? ENCODINGS[detected].label
       : '判定できませんでした。「読み込む文字コード」を選んでください。';
     fromSelect.value = detected ?? 'sjis';
-    // よくある用途（Shift_JIS ⇔ UTF-8）を最初の変換先にする。
-    toSelect.value = fromSelect.value === 'utf8' || fromSelect.value === 'utf8-bom' ? 'sjis' : 'utf8';
+    // 入口ページの設定があればそれを使う。無ければ、よくある用途（Shift_JIS ⇔ UTF-8）を最初の変換先にする。
+    const preset = el('encoding-preset').dataset;
+    if (preset.to === 'same') {
+      toSelect.value = fromSelect.value;
+    } else if (preset.to && isEncodingId(preset.to)) {
+      toSelect.value = preset.to;
+    } else {
+      toSelect.value = fromSelect.value === 'utf8' || fromSelect.value === 'utf8-bom' ? 'sjis' : 'utf8';
+    }
+    if (preset.newline) newlineSelect.value = preset.newline;
     result.hidden = false;
     render();
   }
