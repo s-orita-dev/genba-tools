@@ -51,6 +51,7 @@ const choosable = DETECTORS.filter((d) => d.kind !== 'word');
       <h2>伏せた結果</h2>
       <dl class="facts" id="counts"></dl>
       <pre class="preview" id="masked" tabindex="0" aria-label="伏せた結果"></pre>
+      <p class="field-note" id="masked-truncated" hidden></p>
       <p class="field-note">見つけられない書き方もあります。貼る前に目で確かめてください。</p>
       <button type="button" class="primary" id="copy-masked">伏せた結果をコピー</button>
       <p class="field-note" id="copy-masked-status" role="status"></p>
@@ -153,6 +154,10 @@ const choosable = DETECTORS.filter((d) => d.kind !== 'word');
   const MAX_SOURCE_BYTES = 10 * 1024 * 1024;
   const MAX_MAPPING_BYTES = 5 * 1024 * 1024;
   const MAPPING_FILE_NAME = 'masking-mapping.json';
+  // 10 MB の文章を伏せると 400 ミリ秒ほど掛かる（1 MB で 40 ミリ秒）。打つたびに走査しないよう、
+  // 入力が止まってから伏せる。表示も全文を入れると重いので先頭だけにする。コピーと保存は全文。
+  const MASK_DELAY_MS = 300;
+  const PREVIEW_CHARS = 20000;
 
   const maskPanel = el<HTMLElement>('mask-panel');
   const unmaskPanel = el<HTMLElement>('unmask-panel');
@@ -163,6 +168,7 @@ const choosable = DETECTORS.filter((d) => d.kind !== 'word');
   const maskResult = el<HTMLElement>('mask-result');
   const counts = el<HTMLDListElement>('counts');
   const maskedView = el<HTMLPreElement>('masked');
+  const maskedTruncated = el<HTMLParagraphElement>('masked-truncated');
   const answer = el<HTMLTextAreaElement>('answer');
   const mappingState = el<HTMLParagraphElement>('mapping-state');
   const mappingError = el<HTMLParagraphElement>('mapping-error');
@@ -172,7 +178,9 @@ const choosable = DETECTORS.filter((d) => d.kind !== 'word');
   const modeRadios = Array.from(document.querySelectorAll<HTMLInputElement>('input[name="mode"]'));
 
   // 最新の伏せた結果の対応表。コピーや保存をするまでは、元に戻すときには使わない。
+  let maskedText = '';
   let maskedMapping: MappingEntry[] = [];
+  let pendingMask: ReturnType<typeof setTimeout> | undefined;
   let restoreSource: RestoreSource | null = null;
 
   function updateRestoreSource(event: RestoreEvent): void {
@@ -192,7 +200,20 @@ const choosable = DETECTORS.filter((d) => d.kind !== 'word');
     return kinds;
   }
 
+  function scheduleMask(): void {
+    clearTimeout(pendingMask);
+    pendingMask = setTimeout(renderMask, MASK_DELAY_MS);
+  }
+
+  /** 待っている伏せ直しがあれば、すぐに済ませる。コピーや保存の前に、最新の入力に合わせるため。 */
+  function flushMask(): void {
+    if (pendingMask === undefined) return;
+    renderMask();
+  }
+
   function renderMask(): void {
+    clearTimeout(pendingMask);
+    pendingMask = undefined;
     clearStatus('copy-masked-status', 'save-mapping-status');
     if (source.value === '') {
       maskResult.hidden = true;
@@ -200,8 +221,13 @@ const choosable = DETECTORS.filter((d) => d.kind !== 'word');
     }
     const lines = words.value.split(/\r?\n/).map((w) => w.trim());
     const result = mask(source.value, { kinds: selectedKinds(), words: lines });
+    maskedText = result.masked;
     maskedMapping = result.mapping;
-    maskedView.textContent = result.masked;
+    const truncated = maskedText.length > PREVIEW_CHARS;
+    maskedView.textContent = truncated ? `${maskedText.slice(0, PREVIEW_CHARS)}
+…` : maskedText;
+    maskedTruncated.textContent = `先頭の ${PREVIEW_CHARS.toLocaleString()} 文字だけを表示しています。コピーと保存は全文です。`;
+    maskedTruncated.hidden = !truncated;
 
     const summary = countByKind(result.masked, result.mapping);
     counts.replaceChildren(
@@ -271,10 +297,10 @@ const choosable = DETECTORS.filter((d) => d.kind !== 'word');
     }
   }
 
-  async function copy(view: HTMLPreElement, statusId: string, done: string): Promise<void> {
+  async function copy(text: string, view: HTMLPreElement, statusId: string, done: string): Promise<void> {
     const status = el(statusId);
     try {
-      await navigator.clipboard.writeText(view.textContent ?? '');
+      await navigator.clipboard.writeText(text);
       status.textContent = done;
     } catch (error) {
       // ブラウザの設定でクリップボードへの書き込みが許されていないことがある。
@@ -287,11 +313,13 @@ const choosable = DETECTORS.filter((d) => d.kind !== 'word');
   }
 
   function copyMasked(): void {
+    flushMask();
     updateRestoreSource({ type: 'copied', mapping: maskedMapping });
-    void copy(maskedView, 'copy-masked-status', '伏せた結果をコピーしました。');
+    void copy(maskedText, maskedView, 'copy-masked-status', '伏せた結果をコピーしました。');
   }
 
   function saveMapping(): void {
+    flushMask();
     updateRestoreSource({ type: 'saved', mapping: maskedMapping });
     saveFile(MAPPING_FILE_NAME, JSON.stringify(maskedMapping, null, 2), 'application/json');
     el('save-mapping-status').textContent = `${MAPPING_FILE_NAME} として保存しました。`;
@@ -305,14 +333,14 @@ const choosable = DETECTORS.filter((d) => d.kind !== 'word');
 
   wireFileDrop({ id: 'source-drop', maxBytes: MAX_SOURCE_BYTES, onFile: loadSource, onError: showSourceError });
   wireFileDrop({ id: 'mapping-drop', maxBytes: MAX_MAPPING_BYTES, onFile: loadMapping, onError: showMappingError });
-  source.addEventListener('input', renderMask);
-  words.addEventListener('input', renderMask);
-  for (const box of kindBoxes) box.addEventListener('change', renderMask);
+  source.addEventListener('input', scheduleMask);
+  words.addEventListener('input', scheduleMask);
+  for (const box of kindBoxes) box.addEventListener('change', scheduleMask);
   answer.addEventListener('input', renderUnmask);
   for (const radio of modeRadios) radio.addEventListener('change', switchMode);
   el('copy-masked').addEventListener('click', copyMasked);
   el('copy-restored').addEventListener('click', () =>
-    copy(restoredView, 'copy-restored-status', '戻した結果をコピーしました。'),
+    copy(restoredView.textContent ?? '', restoredView, 'copy-restored-status', '戻した結果をコピーしました。'),
   );
   el('save-mapping').addEventListener('click', saveMapping);
   renderUnmask();
