@@ -22,6 +22,32 @@ export function saveFile(name: string, data: Uint8Array<ArrayBuffer> | string, t
   URL.revokeObjectURL(url);
 }
 
+/**
+ * 文字をクリップボードに入れる。ボタンを押した処理の中で呼ぶこと。
+ * Clipboard API は https でないと使えず、埋め込みの画面などでは許可されないことがある。
+ * そのときは、選択した文字をコピーする古い方法（execCommand）に切り替える。どちらもだめなら例外を投げる。
+ */
+export async function copyText(text: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return;
+  } catch (error) {
+    console.warn('Clipboard API でコピーできなかったため、別の方法を試します。', error);
+  }
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.setAttribute('readonly', '');
+  area.style.position = 'fixed';
+  area.style.opacity = '0';
+  document.body.append(area);
+  area.select();
+  try {
+    if (!document.execCommand('copy')) throw new Error('execCommand("copy") が false を返しました');
+  } finally {
+    area.remove();
+  }
+}
+
 export interface FileDropOptions {
   /** FileDrop.astro に渡した id。 */
   id: string;

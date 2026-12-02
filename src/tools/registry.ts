@@ -26,7 +26,7 @@ export const TOOLS: readonly ToolMeta[] = [
     slug: 'excel-to-markdown',
     name: 'Excel の表を Markdown に変換',
     summary: '設計書の表を Markdown にして、AI やレビューに渡しやすくします。',
-    status: 'planned',
+    status: 'ready',
   },
 ];
 
