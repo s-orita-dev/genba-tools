@@ -1,6 +1,11 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { CFB, utils, write, type WorkBook } from 'xlsx';
+import { sheetsToMarkdown } from './markdown';
 import { WorkbookReadError, readWorkbook } from './workbook';
+
+const fixture = (name: string) => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
 
 /** テスト用の小さなブックを、SheetJS で .xlsx のバイト列にする。 */
 function buildBook(): Uint8Array {
@@ -69,5 +74,62 @@ describe('readWorkbook', () => {
   it('壊れた .xlsx は、壊れていることが分かる例外になる', () => {
     const broken = buildBook().slice(0, 200);
     expect(() => readWorkbook(broken)).toThrow('ファイルが壊れているか');
+  });
+});
+
+// 日本語の Excel（16.0）で作って保存したブック。作り方は fixtures/make-excel-made.ps1 にある。
+describe.each(['xlsx', 'xls'])('Excel で作った .%s を読む', (extension) => {
+  const sheets = readWorkbook(new Uint8Array(readFileSync(fixture(`excel-made.${extension}`))));
+
+  it('シートの名前、非表示の印、結合の範囲を読む', () => {
+    expect(sheets.map(({ name, hidden }) => ({ name, hidden }))).toEqual([
+      { name: '機能一覧', hidden: false },
+      { name: '書式', hidden: false },
+      { name: '作業用', hidden: true },
+    ]);
+    expect(sheets[0]?.merges).toEqual([
+      { top: 1, left: 1, bottom: 1, right: 4 },
+      { top: 3, left: 1, bottom: 4, right: 1 },
+    ]);
+  });
+
+  it('Markdown にすると、Excel で見たとおりの表になる', () => {
+    const [list] = sheets;
+    if (!list) throw new Error('シートがありません');
+    expect(sheetsToMarkdown([list], { firstRowIsHeader: false, fillMerged: true })).toBe(
+      [
+        '## 機能一覧',
+        '',
+        '|  |  |  |  |',
+        '| --- | --- | --- | --- |',
+        '| 機能一覧（受注管理） | 機能一覧（受注管理） | 機能一覧（受注管理） | 機能一覧（受注管理） |',
+        '| 分類 | 機能名 | 公開日 | 見積工数 |',
+        '| 受注 | 受注登録<br>（画面） | 2024年4月1日 | 1,234.5人日 |',
+        '| 受注 | 受注検索 \\| 一覧 | 2025年12月24日 | 80.0人日 |',
+        '',
+        '|  |  |',
+        '| --- | --- |',
+        '| 略語 | 意味 |',
+        '| PJ | プロジェクト |',
+      ].join('\n'),
+    );
+  });
+
+  // 「書式」のシートは、A 列に書式、B 列に 2024/4/1 13:05:09 にその書式を当てたセル、
+  // C 列に Excel が B 列を表示した文字（Range.Text）を文字列で入れてある。
+  it.each([
+    'yyyy/m/d',
+    'yyyy/m/d h:mm',
+    'yyyy"年"m"月"d"日"',
+    'yyyy"年"m"月"',
+    'm"月"d"日"',
+    'h"時"mm"分"',
+    'h"時"mm"分"ss"秒"',
+    'ggge"年"m"月"d"日"',
+    'ge.m.d',
+  ])('書式 %s の日付を、Excel と同じ文字で読む', (format) => {
+    const row = sheets[1]?.rows.find((r) => r[0] === format);
+    expect(row?.[1]).toBe(row?.[2]);
+    expect(row?.[1]).not.toBe('');
   });
 });
