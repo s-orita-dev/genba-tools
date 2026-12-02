@@ -149,7 +149,7 @@ const choosable = DETECTORS.filter((d) => d.kind !== 'word');
     type MaskKind,
   } from '../../lib/masking/masking';
   import { describeRestoreSource, nextRestoreSource, type RestoreEvent, type RestoreSource } from '../../lib/masking/restore-source';
-  import { el, formatSize, saveFile, wireFileDrop } from '../../lib/ui';
+  import { copyText, el, formatSize, saveFile, wireFileDrop } from '../../lib/ui';
 
   const MAX_SOURCE_BYTES = 10 * 1024 * 1024;
   const MAX_MAPPING_BYTES = 5 * 1024 * 1024;
@@ -297,25 +297,21 @@ const choosable = DETECTORS.filter((d) => d.kind !== 'word');
     }
   }
 
-  async function copy(text: string, view: HTMLPreElement, statusId: string, done: string): Promise<void> {
+  async function copy(text: string, statusId: string, done: string): Promise<void> {
     const status = el(statusId);
     try {
-      await navigator.clipboard.writeText(text);
+      await copyText(text);
       status.textContent = done;
     } catch (error) {
-      // ブラウザの設定でクリップボードへの書き込みが許されていないことがある。
-      // 結果の欄を選んだ状態にして、Ctrl+C で写せるようにする。
       console.error(error);
-      getSelection()?.selectAllChildren(view);
-      view.focus();
-      status.textContent = 'コピーできませんでした。結果の欄を選んだので、Ctrl+C でコピーしてください。';
+      status.textContent = 'コピーできませんでした。ブラウザでクリップボードへの書き込みを許可してから、もう一度押してください。';
     }
   }
 
   function copyMasked(): void {
     flushMask();
     updateRestoreSource({ type: 'copied', mapping: maskedMapping });
-    void copy(maskedText, maskedView, 'copy-masked-status', '伏せた結果をコピーしました。');
+    void copy(maskedText, 'copy-masked-status', '伏せた結果をコピーしました。');
   }
 
   function saveMapping(): void {
@@ -340,7 +336,7 @@ const choosable = DETECTORS.filter((d) => d.kind !== 'word');
   for (const radio of modeRadios) radio.addEventListener('change', switchMode);
   el('copy-masked').addEventListener('click', copyMasked);
   el('copy-restored').addEventListener('click', () =>
-    copy(restoredView.textContent ?? '', restoredView, 'copy-restored-status', '戻した結果をコピーしました。'),
+    copy(restoredView.textContent ?? '', 'copy-restored-status', '戻した結果をコピーしました。'),
   );
   el('save-mapping').addEventListener('click', saveMapping);
   renderUnmask();
