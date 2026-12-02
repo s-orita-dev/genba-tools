@@ -93,4 +93,36 @@ export const CUSTOM_TOOLS: readonly ToolMeta[] = [
       },
     ],
   },
+  {
+    slug: 'business-days',
+    name: '営業日と祝日の計算',
+    summary: '土日と日本の祝日、会社の休日を除いて、何営業日後の日付や、期間の中の営業日数を出します。',
+    category: 'datetime',
+    entries: [
+      {
+        slug: 'due-date',
+        title: '納期を営業日で計算する（5 営業日後の日付）',
+        summary: '開始日から 5 営業日後の日付を出します。間にある土日と祝日は、理由と一緒に表に出します。',
+        preset: { mode: 'add', days: 5 },
+      },
+      {
+        slug: 'days-before',
+        title: '3 営業日前の日付を出す（支払日や締め日から逆算）',
+        summary: '指定した日から 3 営業日さかのぼった日付を出します。',
+        preset: { mode: 'add', days: -3 },
+      },
+      {
+        slug: 'count',
+        title: '期間の中の営業日数を数える',
+        summary: '開始日から終了日までの営業日数を、年末年始を除いて数えます。',
+        preset: { mode: 'count', yearEnd: true },
+      },
+      {
+        slug: 'holidays',
+        title: 'その年の祝日の一覧（振替休日を含む）',
+        summary: 'その年の祝日、振替休日、国民の休日を一覧にします。表計算ソフトに貼れる形でコピーできます。',
+        preset: { mode: 'list' },
+      },
+    ],
+  },
 ];

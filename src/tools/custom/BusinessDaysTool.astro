@@ -1,0 +1,392 @@
+---
+import { FIRST_YEAR, LAST_YEAR } from '../../lib/business-days/holidays';
+import type { OptionValues } from '../types';
+
+interface Props {
+  /** 入口ページの設定。mode（add・count・list）、days（営業日数）、yearEnd（年末年始を休みにする）。 */
+  preset: OptionValues;
+}
+
+const { preset } = Astro.props;
+---
+
+<div id="bd-preset" data-mode={preset.mode} data-days={preset.days} data-year-end={preset.yearEnd} hidden></div>
+
+<fieldset class="field mode">
+  <legend>すること</legend>
+  <label><input type="radio" name="bd-mode" value="add" checked />納期を出す</label>
+  <label><input type="radio" name="bd-mode" value="count" />営業日数を数える</label>
+  <label><input type="radio" name="bd-mode" value="list" />祝日の一覧</label>
+</fieldset>
+
+<section id="add-panel">
+  <div class="row">
+    <div class="field">
+      <label for="add-start">開始日</label>
+      <input type="date" id="add-start" min={`${FIRST_YEAR}-01-01`} max={`${LAST_YEAR}-12-31`} />
+    </div>
+    <div class="field">
+      <label for="add-days">営業日数</label>
+      <input type="number" id="add-days" value="5" min="-3000" max="3000" step="1" />
+    </div>
+  </div>
+  <p class="field-note">開始日の翌営業日を 1 日目として数えます。負の数にすると、さかのぼります（3 営業日前なら -3）。</p>
+  <div class="field checks">
+    <label><input type="checkbox" id="include-start" /> 開始日が営業日なら、開始日を 1 日目として数える</label>
+  </div>
+</section>
+
+<section id="count-panel" hidden>
+  <div class="row">
+    <div class="field">
+      <label for="count-from">開始日</label>
+      <input type="date" id="count-from" min={`${FIRST_YEAR}-01-01`} max={`${LAST_YEAR}-12-31`} />
+    </div>
+    <div class="field">
+      <label for="count-to">終了日</label>
+      <input type="date" id="count-to" min={`${FIRST_YEAR}-01-01`} max={`${LAST_YEAR}-12-31`} />
+    </div>
+  </div>
+  <p class="field-note">開始日と終了日の両方を含めて数えます。</p>
+</section>
+
+<section id="list-panel" hidden>
+  <div class="field">
+    <label for="list-year">年</label>
+    <input type="number" id="list-year" min={FIRST_YEAR} max={LAST_YEAR} step="1" />
+  </div>
+</section>
+
+<div id="calendar-settings">
+  <h2>休みにする日</h2>
+  <p class="field-note">
+    土曜・日曜と、日本の祝日（振替休日と国民の休日を含む）は、いつも除きます。
+  </p>
+  <div class="field checks">
+    <label><input type="checkbox" id="year-end" /> 年末年始（12 月 29 日〜1 月 3 日）</label>
+  </div>
+  <div class="field">
+    <label for="company">会社の休日（1 行に 1 つ）</label>
+    <textarea id="company" class="company" spellcheck="false" placeholder="2026-08-13〜2026-08-15 夏季休業&#10;2026-10-01 創立記念日"></textarea>
+    <p class="field-note">日付か「開始日〜終了日」の範囲と、続けて理由を書きます。理由は省けます。</p>
+  </div>
+</div>
+
+<p class="message" id="error" role="alert" hidden></p>
+
+<section id="result" hidden>
+  <h2>計算の結果</h2>
+  <dl class="facts" id="facts"></dl>
+  <h3 class="table-title" id="table-title"></h3>
+  <p class="field-note" id="table-empty" hidden></p>
+  <table class="sheet-table days" id="days-table">
+    <thead>
+      <tr><th>日付</th><th>曜日</th><th id="reason-head">理由</th></tr>
+    </thead>
+    <tbody id="days-body"></tbody>
+  </table>
+  <div class="actions">
+    <button type="button" class="primary" id="copy">結果をコピー</button>
+  </div>
+  <p class="field-note">コピーした結果は、表計算ソフトにそのまま貼れる形（タブ区切り）です。</p>
+  <p class="field-note" id="done" role="status"></p>
+</section>
+
+<h2>祝日の計算について</h2>
+<p class="field-note">
+  祝日は {FIRST_YEAR}〜{LAST_YEAR} 年に対応しています。国民の祝日に関する法律の決まり（決まった日の祝日、第 2・第 3 月曜日の祝日、振替休日、国民の休日）と、2019〜2021 年の特別な法律から、この端末の中で計算しています。外からは取得しません。
+</p>
+<p class="field-note">
+  2027 年までは内閣府が公表した祝日と一致することを確かめてあります。2028 年からは、今の法律が続くとした予測です。春分の日と秋分の日は、前の年の 2 月に官報で正式に決まります。
+</p>
+
+<style>
+  /* 「すること」の切り替え。マスキングのツールと同じ形。 */
+  .mode {
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: 1.5rem;
+  }
+
+  .mode legend {
+    flex-basis: 100%;
+  }
+
+  .mode label {
+    padding: 0.375rem 1rem;
+    border: 1px solid var(--blueprint);
+    color: var(--blueprint);
+    cursor: pointer;
+  }
+
+  .mode label + label {
+    border-left: 0;
+  }
+
+  .mode label:has(input:checked) {
+    background: var(--blueprint);
+    color: var(--paper);
+    font-weight: 700;
+  }
+
+  .mode label:has(input:focus-visible) {
+    outline: 3px solid var(--blueprint);
+    outline-offset: 2px;
+  }
+
+  .mode input {
+    position: absolute;
+    opacity: 0;
+  }
+
+  /* 日付の入力欄。共通の部品に無いので、ほかの入力欄と同じ見た目をここで付ける。 */
+  input[type='date'] {
+    font: inherit;
+    color: var(--ink);
+    background: var(--field);
+    border: 1px solid var(--rule);
+    padding: 0.25rem 0.5rem;
+    color-scheme: light dark;
+  }
+
+  #add-days,
+  #list-year {
+    width: 8rem;
+  }
+
+  .company {
+    min-height: 5rem;
+  }
+
+  .table-title {
+    margin: 1.25rem 0 0.5rem;
+    font-size: 1rem;
+  }
+
+  .days {
+    margin-top: 0.5rem;
+  }
+
+  .days :global(td:first-child) {
+    white-space: nowrap;
+  }
+</style>
+
+<script>
+  import {
+    addBusinessDays,
+    countBusinessDays,
+    parseCompanyHolidays,
+    type Calendar,
+    type ExcludedDay,
+  } from '../../lib/business-days/business-days';
+  import { WEEKDAY_NAMES, formatIso, formatJapanese, parseDate, toSerial, weekdayOf, type DaySerial } from '../../lib/business-days/date';
+  import { holidaysOf, isSupportedYear, FIRST_YEAR, LAST_YEAR } from '../../lib/business-days/holidays';
+  import { copyText, el } from '../../lib/ui';
+
+  type Mode = 'add' | 'count' | 'list';
+
+  const panels: Record<Mode, HTMLElement> = {
+    add: el('add-panel'),
+    count: el('count-panel'),
+    list: el('list-panel'),
+  };
+  const modeRadios = Array.from(document.querySelectorAll<HTMLInputElement>('input[name="bd-mode"]'));
+  const addStart = el<HTMLInputElement>('add-start');
+  const addDays = el<HTMLInputElement>('add-days');
+  const includeStart = el<HTMLInputElement>('include-start');
+  const countFrom = el<HTMLInputElement>('count-from');
+  const countTo = el<HTMLInputElement>('count-to');
+  const listYear = el<HTMLInputElement>('list-year');
+  const yearEnd = el<HTMLInputElement>('year-end');
+  const company = el<HTMLTextAreaElement>('company');
+  const calendarSettings = el<HTMLElement>('calendar-settings');
+  const errorBox = el<HTMLParagraphElement>('error');
+  const result = el<HTMLElement>('result');
+  const facts = el<HTMLDListElement>('facts');
+  const tableTitle = el<HTMLHeadingElement>('table-title');
+  const tableEmpty = el<HTMLParagraphElement>('table-empty');
+  const table = el<HTMLTableElement>('days-table');
+  const reasonHead = el<HTMLTableCellElement>('reason-head');
+  const body = el<HTMLTableSectionElement>('days-body');
+  const done = el<HTMLParagraphElement>('done');
+
+  /** 画面に出している結果を、タブ区切りの文字にしたもの。コピーに使う。 */
+  let copyable = '';
+
+  function currentMode(): Mode {
+    return (modeRadios.find((r) => r.checked)?.value as Mode | undefined) ?? 'add';
+  }
+
+  /** 端末の時計で今日の日付。計算の関数には渡さず、入力欄の最初の値にだけ使う。 */
+  function today(): DaySerial {
+    const now = new Date();
+    return toSerial(now.getFullYear(), now.getMonth() + 1, now.getDate());
+  }
+
+  function showError(message: string): void {
+    errorBox.textContent = message;
+    errorBox.hidden = false;
+    result.hidden = true;
+    copyable = '';
+  }
+
+  function readDate(input: HTMLInputElement, label: string): DaySerial | string {
+    if (input.value === '') return `${label}を入れてください。`;
+    const serial = parseDate(input.value);
+    return serial === null ? `${label}を日付として読めませんでした。` : serial;
+  }
+
+  function readCalendar(): Calendar | string {
+    const parsed = parseCompanyHolidays(company.value);
+    if (!parsed.ok) return parsed.message;
+    return { companyHolidays: parsed.value, yearEnd: yearEnd.checked };
+  }
+
+  function setFacts(rows: [string, string][]): void {
+    facts.replaceChildren(
+      ...rows.flatMap(([term, detail]) => {
+        const dt = document.createElement('dt');
+        dt.textContent = term;
+        const dd = document.createElement('dd');
+        dd.textContent = detail;
+        return [dt, dd];
+      }),
+    );
+  }
+
+  function setTable(title: string, reasonLabel: string, days: readonly ExcludedDay[], emptyNote: string): string[] {
+    tableTitle.textContent = title;
+    reasonHead.textContent = reasonLabel;
+    body.replaceChildren(
+      ...days.map(({ serial, reason }) => {
+        const row = document.createElement('tr');
+        for (const text of [formatIso(serial), WEEKDAY_NAMES[weekdayOf(serial)], reason]) {
+          const td = document.createElement('td');
+          td.textContent = text;
+          row.append(td);
+        }
+        return row;
+      }),
+    );
+    table.hidden = days.length === 0;
+    tableEmpty.hidden = days.length > 0;
+    tableEmpty.textContent = emptyNote;
+    return [`日付\t曜日\t${reasonLabel}`, ...days.map((x) => `${formatIso(x.serial)}\t${WEEKDAY_NAMES[weekdayOf(x.serial)]}\t${x.reason}`)];
+  }
+
+  function factsText(rows: [string, string][]): string[] {
+    return rows.map(([term, detail]) => `${term}\t${detail}`);
+  }
+
+  function renderAdd(calendar: Calendar): void {
+    const start = readDate(addStart, '開始日');
+    if (typeof start === 'string') return showError(start);
+    const days = Number(addDays.value);
+    if (addDays.value === '' || !Number.isInteger(days)) return showError('営業日数は整数で入れてください。');
+    const outcome = addBusinessDays(start, days, calendar, includeStart.checked);
+    if (!outcome.ok) return showError(outcome.message);
+
+    const direction = days >= 0 ? `${days} 営業日後` : `${-days} 営業日前`;
+    const rows: [string, string][] = [
+      ['開始日', formatJapanese(start)],
+      ['数え方', includeStart.checked && days > 0 ? `${direction}（開始日を 1 日目として数える）` : direction],
+      ['求めた日', formatJapanese(outcome.value.date)],
+    ];
+    setFacts(rows);
+    const tableLines = setTable('間にある、営業日でない日', '理由', outcome.value.excluded, '間に営業日でない日はありません。');
+    copyable = [...factsText(rows), '', ...tableLines].join('\n');
+  }
+
+  function renderCount(calendar: Calendar): void {
+    const from = readDate(countFrom, '開始日');
+    if (typeof from === 'string') return showError(from);
+    const to = readDate(countTo, '終了日');
+    if (typeof to === 'string') return showError(to);
+    const outcome = countBusinessDays(from, to, calendar);
+    if (!outcome.ok) return showError(outcome.message);
+
+    const { businessDays, totalDays, excluded } = outcome.value;
+    const rows: [string, string][] = [
+      ['期間', `${formatJapanese(from)} 〜 ${formatJapanese(to)}`],
+      ['日数', `${totalDays.toLocaleString()} 日`],
+      ['営業日数', `${businessDays.toLocaleString()} 日`],
+      ['営業日でない日', `${excluded.length.toLocaleString()} 日`],
+    ];
+    setFacts(rows);
+    const tableLines = setTable('期間の中の、営業日でない日', '理由', excluded, '期間の中に営業日でない日はありません。');
+    copyable = [...factsText(rows), '', ...tableLines].join('\n');
+  }
+
+  function renderList(): void {
+    const year = Number(listYear.value);
+    if (!isSupportedYear(year)) return showError(`${FIRST_YEAR}〜${LAST_YEAR} 年の年を入れてください。`);
+    const holidays = holidaysOf(year);
+    const rows: [string, string][] = [
+      ['年', `${year} 年`],
+      ['祝日と休日', `${holidays.length} 日（うち土日に重なる日 ${holidays.filter((h) => [0, 6].includes(weekdayOf(h.serial))).length} 日）`],
+    ];
+    setFacts(rows);
+    const tableLines = setTable(
+      `${year} 年の祝日と休日`,
+      '名前',
+      holidays.map((h) => ({ serial: h.serial, reason: h.name })),
+      '',
+    );
+    copyable = [...factsText(rows), '', ...tableLines].join('\n');
+  }
+
+  function render(): void {
+    done.textContent = '';
+    const mode = currentMode();
+    for (const [key, panel] of Object.entries(panels)) panel.hidden = key !== mode;
+    // 祝日の一覧は、会社の休日を使わない。
+    calendarSettings.hidden = mode === 'list';
+    errorBox.hidden = true;
+    result.hidden = false;
+    if (mode === 'list') return renderList();
+    const calendar = readCalendar();
+    if (typeof calendar === 'string') return showError(calendar);
+    if (mode === 'add') renderAdd(calendar);
+    else renderCount(calendar);
+  }
+
+  async function copy(): Promise<void> {
+    if (copyable === '') return;
+    try {
+      await copyText(copyable);
+      done.textContent = '結果をコピーしました。';
+    } catch (error) {
+      console.error(error);
+      done.textContent = 'コピーできませんでした。ブラウザでクリップボードへの書き込みを許可してから、もう一度押してください。';
+    }
+  }
+
+  function setup(): void {
+    const now = today();
+    const { year, month } = (() => {
+      const iso = formatIso(now);
+      return { year: Number(iso.slice(0, 4)), month: Number(iso.slice(5, 7)) };
+    })();
+    addStart.value = formatIso(now);
+    countFrom.value = formatIso(now);
+    // 終了日の最初の値は、今月の末日。
+    countTo.value = formatIso(toSerial(year, month + 1, 1) - 1);
+    listYear.value = String(Math.min(Math.max(year, FIRST_YEAR), LAST_YEAR));
+
+    const preset = el('bd-preset').dataset;
+    const mode = modeRadios.find((r) => r.value === preset.mode);
+    if (mode) mode.checked = true;
+    if (preset.days) addDays.value = preset.days;
+    yearEnd.checked = preset.yearEnd === 'true';
+  }
+
+  setup();
+  for (const radio of modeRadios) radio.addEventListener('change', render);
+  for (const input of [addStart, addDays, includeStart, countFrom, countTo, listYear, yearEnd, company]) {
+    input.addEventListener('input', render);
+    input.addEventListener('change', render);
+  }
+  el('copy').addEventListener('click', () => void copy());
+  render();
+</script>
