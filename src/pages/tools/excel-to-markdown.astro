@@ -1,0 +1,206 @@
+---
+import FileDrop from '../../components/FileDrop.astro';
+import Base from '../../layouts/Base.astro';
+import { getTool } from '../../tools/registry';
+
+const tool = getTool('excel-to-markdown');
+---
+
+<Base title={tool.name} description={tool.summary}>
+  <h1>{tool.name}</h1>
+  <p class="lead">{tool.summary}</p>
+
+  <FileDrop
+    id="drop"
+    note="Excel のファイル（.xlsx・.xlsm・.xls）。20 MB まで。普通の表が対象で、方眼紙のレイアウト、図形、画像は変換しません。"
+    accept=".xlsx,.xlsm,.xls"
+  />
+
+  <p class="message" id="error" role="alert" hidden></p>
+
+  <section id="result" hidden>
+    <h2>読み取った結果</h2>
+    <dl class="facts">
+      <dt>ファイル</dt>
+      <dd id="fact-name"></dd>
+    </dl>
+
+    <fieldset class="field">
+      <legend>変換するシート</legend>
+      <div class="choices" id="sheets"></div>
+    </fieldset>
+
+    <fieldset class="field">
+      <legend>変換の設定</legend>
+      <div class="choices">
+        <label><input type="checkbox" id="header" checked /> 表の 1 行目を見出しにする</label>
+        <label><input type="checkbox" id="fill-merged" checked /> 結合したセルの値を、結合した範囲のすべてのセルに入れる</label>
+      </div>
+      <p class="field-note">結合したセルの値を入れておくと、AI が行ごとに意味を読み取りやすくなります。</p>
+    </fieldset>
+
+    <h2>Markdown</h2>
+    <p class="message" id="notice" role="status" hidden></p>
+    <pre class="preview" id="preview" tabindex="0" aria-label="変換した Markdown"></pre>
+
+    <div class="actions">
+      <button type="button" class="primary" id="copy">Markdown をコピー</button>
+      <button type="button" id="save">.md で保存</button>
+    </div>
+    <p class="field-note" id="done" role="status"></p>
+  </section>
+</Base>
+
+<script>
+  import { sheetsToMarkdown, type SheetGrid } from '../../lib/excel-to-markdown/markdown';
+  import { WorkbookReadError, readWorkbook } from '../../lib/excel-to-markdown/workbook';
+  import { el, formatSize, saveFile, wireFileDrop } from '../../lib/ui';
+
+  const MAX_BYTES = 20 * 1024 * 1024;
+
+  const errorBox = el<HTMLParagraphElement>('error');
+  const result = el<HTMLElement>('result');
+  const sheetList = el<HTMLDivElement>('sheets');
+  const headerCheck = el<HTMLInputElement>('header');
+  const fillMergedCheck = el<HTMLInputElement>('fill-merged');
+  const notice = el<HTMLParagraphElement>('notice');
+  const preview = el<HTMLPreElement>('preview');
+  const copyButton = el<HTMLButtonElement>('copy');
+  const saveButton = el<HTMLButtonElement>('save');
+  const done = el<HTMLParagraphElement>('done');
+
+  let loaded: { name: string; sheets: SheetGrid[] } | null = null;
+
+  function showError(message: string): void {
+    errorBox.textContent = message;
+    errorBox.hidden = false;
+    result.hidden = true;
+    loaded = null;
+  }
+
+  function selectedSheets(): SheetGrid[] {
+    if (!loaded) return [];
+    const checks = sheetList.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+    return loaded.sheets.filter((_, index) => checks[index]?.checked);
+  }
+
+  function currentMarkdown(): string {
+    return sheetsToMarkdown(selectedSheets(), {
+      firstRowIsHeader: headerCheck.checked,
+      fillMerged: fillMergedCheck.checked,
+    });
+  }
+
+  function render(): void {
+    const sheets = selectedSheets();
+    const markdown = currentMarkdown();
+    preview.textContent = markdown;
+
+    const emptyNames = sheets.filter((sheet) => sheet.rows.length === 0).map((sheet) => sheet.name);
+    if (sheets.length === 0) {
+      notice.textContent = '変換するシートを 1 つ以上選んでください。';
+    } else if (emptyNames.length > 0) {
+      notice.textContent = `次のシートには文字の入ったセルがありません: ${emptyNames.join('、')}`;
+    } else {
+      notice.textContent = '';
+    }
+    notice.hidden = notice.textContent === '';
+    copyButton.disabled = saveButton.disabled = sheets.length === 0;
+    done.textContent = '';
+  }
+
+  function sheetChoice(sheet: SheetGrid): HTMLLabelElement {
+    const label = document.createElement('label');
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    // 非表示のシートは、作業用や古い版のことが多いので最初は選ばない。
+    check.checked = !sheet.hidden;
+    check.addEventListener('change', render);
+    label.append(check, ` ${sheet.name}`);
+    if (sheet.hidden) {
+      const note = document.createElement('span');
+      note.className = 'sheet-note';
+      note.textContent = '（非表示のシート）';
+      label.append(note);
+    }
+    return label;
+  }
+
+  async function load(file: File): Promise<void> {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let sheets: SheetGrid[];
+    try {
+      sheets = readWorkbook(bytes);
+    } catch (error) {
+      if (!(error instanceof WorkbookReadError)) throw error;
+      console.error(error);
+      showError(`${file.name} を読めませんでした。${error.message}`);
+      return;
+    }
+
+    loaded = { name: file.name, sheets };
+    errorBox.hidden = true;
+    el('fact-name').textContent = `${file.name}（${formatSize(file.size)}、シート ${sheets.length} 枚）`;
+    sheetList.replaceChildren(...sheets.map(sheetChoice));
+    result.hidden = false;
+    render();
+  }
+
+  function outputName(name: string): string {
+    const dot = name.lastIndexOf('.');
+    return `${dot > 0 ? name.slice(0, dot) : name}.md`;
+  }
+
+  async function copy(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(currentMarkdown());
+      done.textContent = 'Markdown をコピーしました。';
+    } catch (error) {
+      console.error(error);
+      done.textContent = 'コピーできませんでした。表示した Markdown を選んでコピーするか、.md で保存してください。';
+    }
+  }
+
+  function save(): void {
+    if (!loaded) return;
+    const name = outputName(loaded.name);
+    saveFile(name, currentMarkdown(), 'text/markdown;charset=utf-8');
+    done.textContent = `${name} として保存しました。`;
+  }
+
+  wireFileDrop({ id: 'drop', maxBytes: MAX_BYTES, onFile: load, onError: showError });
+  headerCheck.addEventListener('change', render);
+  fillMergedCheck.addEventListener('change', render);
+  copyButton.addEventListener('click', () => void copy());
+  saveButton.addEventListener('click', save);
+</script>
+
+<style>
+  /* チェックボックスの組。1 行に 1 つ並べる。 */
+  .choices label {
+    display: block;
+  }
+
+  .sheet-note {
+    margin-left: 0.5rem;
+    font-size: 0.875rem;
+    color: var(--ink-soft);
+  }
+
+  /* 主な操作のボタンの横に、ほかのボタンを並べる。 */
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .actions button {
+    margin-top: 1.5rem;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+</style>
