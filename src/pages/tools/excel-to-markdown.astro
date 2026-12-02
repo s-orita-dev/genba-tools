@@ -54,7 +54,7 @@ const tool = getTool('excel-to-markdown');
 <script>
   import { sheetsToMarkdown, type SheetGrid } from '../../lib/excel-to-markdown/markdown';
   import { WorkbookReadError, readWorkbook } from '../../lib/excel-to-markdown/workbook';
-  import { el, formatSize, saveFile, wireFileDrop } from '../../lib/ui';
+  import { copyText, el, formatSize, saveFile, wireFileDrop } from '../../lib/ui';
 
   const MAX_BYTES = 20 * 1024 * 1024;
 
@@ -153,7 +153,7 @@ const tool = getTool('excel-to-markdown');
 
   async function copy(): Promise<void> {
     try {
-      await navigator.clipboard.writeText(currentMarkdown());
+      await copyText(currentMarkdown());
       done.textContent = 'Markdown をコピーしました。';
     } catch (error) {
       console.error(error);
@@ -176,12 +176,12 @@ const tool = getTool('excel-to-markdown');
 </script>
 
 <style>
-  /* チェックボックスの組。1 行に 1 つ並べる。 */
-  .choices label {
+  /* チェックボックスの組。1 行に 1 つ並べる。シートの項目は script で作るので :global にする。 */
+  .choices :global(label) {
     display: block;
   }
 
-  .sheet-note {
+  .choices :global(.sheet-note) {
     margin-left: 0.5rem;
     font-size: 0.875rem;
     color: var(--ink-soft);
