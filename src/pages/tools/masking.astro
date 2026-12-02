@@ -59,7 +59,7 @@ const choosable = DETECTORS.filter((d) => d.kind !== 'word');
       <div class="message" role="status">
         <p>対応表には元の値が入っています。AI やチャットには貼らず、この端末の外に出さないでください。</p>
       </div>
-      <p class="field-note">AI の答えを元に戻すときに使います。この画面を閉じなければ、保存しなくても戻せます。</p>
+      <p class="field-note">AI の答えを元に戻すときに使います。伏せた結果をコピーした後は、この画面を閉じなければ保存しなくても戻せます。</p>
       <button type="button" id="save-mapping">対応表を保存</button>
       <p class="field-note" id="save-mapping-status" role="status"></p>
     </section>
@@ -147,6 +147,7 @@ const choosable = DETECTORS.filter((d) => d.kind !== 'word');
     type MappingEntry,
     type MaskKind,
   } from '../../lib/masking/masking';
+  import { describeRestoreSource, nextRestoreSource, type RestoreEvent, type RestoreSource } from '../../lib/masking/restore-source';
   import { el, formatSize, saveFile, wireFileDrop } from '../../lib/ui';
 
   const MAX_SOURCE_BYTES = 10 * 1024 * 1024;
@@ -170,9 +171,14 @@ const choosable = DETECTORS.filter((d) => d.kind !== 'word');
   const kindBoxes = Array.from(document.querySelectorAll<HTMLInputElement>('input[name="kind"]'));
   const modeRadios = Array.from(document.querySelectorAll<HTMLInputElement>('input[name="mode"]'));
 
+  // 最新の伏せた結果の対応表。コピーや保存をするまでは、元に戻すときには使わない。
   let maskedMapping: MappingEntry[] = [];
-  // 元に戻すときに使う対応表。この画面で伏せたものか、選んだファイルのもの。後から来たほうを使う。
-  let current: { mapping: MappingEntry[]; from: string } | null = null;
+  let restoreSource: RestoreSource | null = null;
+
+  function updateRestoreSource(event: RestoreEvent): void {
+    restoreSource = nextRestoreSource(restoreSource, event);
+    renderUnmask();
+  }
 
   function clearStatus(...ids: string[]): void {
     for (const id of ids) el(id).textContent = '';
@@ -195,7 +201,6 @@ const choosable = DETECTORS.filter((d) => d.kind !== 'word');
     const lines = words.value.split(/\r?\n/).map((w) => w.trim());
     const result = mask(source.value, { kinds: selectedKinds(), words: lines });
     maskedMapping = result.mapping;
-    current = { mapping: result.mapping, from: 'この画面で伏せたときの対応表' };
     maskedView.textContent = result.masked;
 
     const summary = countByKind(result.masked, result.mapping);
@@ -207,7 +212,7 @@ const choosable = DETECTORS.filter((d) => d.kind !== 'word');
           )),
     );
     maskResult.hidden = false;
-    renderUnmask();
+    updateRestoreSource({ type: 'edited' });
   }
 
   function factRow(term: string, detail: string): DocumentFragment {
@@ -222,14 +227,12 @@ const choosable = DETECTORS.filter((d) => d.kind !== 'word');
 
   function renderUnmask(): void {
     clearStatus('copy-restored-status');
-    mappingState.textContent = current
-      ? `${current.from}を使います（${current.mapping.length} 件）。別の対応表を使うときは、ファイルを選んでください。`
-      : '対応表のファイルを選んでください。この画面で伏せた直後なら、選ばなくても戻せます。';
-    if (!current || answer.value === '') {
+    mappingState.textContent = describeRestoreSource(restoreSource);
+    if (!restoreSource || answer.value === '') {
       unmaskResult.hidden = true;
       return;
     }
-    restoredView.textContent = unmask(answer.value, current.mapping);
+    restoredView.textContent = unmask(answer.value, restoreSource.mapping);
     unmaskResult.hidden = false;
   }
 
@@ -259,9 +262,8 @@ const choosable = DETECTORS.filter((d) => d.kind !== 'word');
   async function loadMapping(file: File): Promise<void> {
     try {
       const mapping = parseMapping(await file.text());
-      current = { mapping, from: `${file.name} の対応表` };
       mappingError.hidden = true;
-      renderUnmask();
+      updateRestoreSource({ type: 'file-loaded', fileName: file.name, mapping });
     } catch (error) {
       if (!(error instanceof MappingFormatError)) throw error;
       console.error(error);
@@ -284,7 +286,13 @@ const choosable = DETECTORS.filter((d) => d.kind !== 'word');
     }
   }
 
+  function copyMasked(): void {
+    updateRestoreSource({ type: 'copied', mapping: maskedMapping });
+    void copy(maskedView, 'copy-masked-status', '伏せた結果をコピーしました。');
+  }
+
   function saveMapping(): void {
+    updateRestoreSource({ type: 'saved', mapping: maskedMapping });
     saveFile(MAPPING_FILE_NAME, JSON.stringify(maskedMapping, null, 2), 'application/json');
     el('save-mapping-status').textContent = `${MAPPING_FILE_NAME} として保存しました。`;
   }
@@ -302,7 +310,7 @@ const choosable = DETECTORS.filter((d) => d.kind !== 'word');
   for (const box of kindBoxes) box.addEventListener('change', renderMask);
   answer.addEventListener('input', renderUnmask);
   for (const radio of modeRadios) radio.addEventListener('change', switchMode);
-  el('copy-masked').addEventListener('click', () => copy(maskedView, 'copy-masked-status', '伏せた結果をコピーしました。'));
+  el('copy-masked').addEventListener('click', copyMasked);
   el('copy-restored').addEventListener('click', () =>
     copy(restoredView, 'copy-restored-status', '戻した結果をコピーしました。'),
   );
