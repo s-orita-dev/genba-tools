@@ -237,7 +237,7 @@ export class MappingFormatError extends Error {
   }
 }
 
-function isMaskKind(value: unknown): value is MaskKind {
+export function isMaskKind(value: unknown): value is MaskKind {
   return typeof value === 'string' && (MASK_KINDS as readonly string[]).includes(value);
 }
 

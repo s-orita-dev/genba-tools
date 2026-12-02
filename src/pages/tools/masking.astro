@@ -1,0 +1,311 @@
+---
+import FileDrop from '../../components/FileDrop.astro';
+import Base from '../../layouts/Base.astro';
+import { DETECTORS } from '../../lib/masking/masking';
+import { getTool } from '../../tools/registry';
+
+const tool = getTool('masking');
+// 「指定した語」は下の入力欄で決めるので、チェックボックスには出さない。
+const choosable = DETECTORS.filter((d) => d.kind !== 'word');
+---
+
+<Base title={tool.name} description={tool.summary}>
+  <h1>{tool.name}</h1>
+  <p class="lead">{tool.summary}</p>
+
+  <fieldset class="field mode">
+    <legend>すること</legend>
+    <label><input type="radio" name="mode" value="mask" checked />伏せる</label>
+    <label><input type="radio" name="mode" value="unmask" />元に戻す</label>
+  </fieldset>
+
+  <section id="mask-panel">
+    <FileDrop id="source-drop" note="ログや設定ファイルなど。10 MB まで。中身は下の欄に入ります。" />
+    <p class="field-note" id="source-loaded" role="status"></p>
+    <p class="message" id="source-error" role="alert" hidden></p>
+
+    <div class="field">
+      <label for="source">伏せる文章</label>
+      <textarea id="source" spellcheck="false" placeholder="ここに貼り付けることもできます"></textarea>
+    </div>
+
+    <fieldset class="field">
+      <legend>伏せる種類</legend>
+      {
+        choosable.map((d) => (
+          <label class="choice">
+            <input type="checkbox" name="kind" value={d.kind} checked />
+            {d.label}
+          </label>
+        ))
+      }
+    </fieldset>
+
+    <div class="field">
+      <label for="words">追加で伏せる語（1 行に 1 つ）</label>
+      <textarea id="words" class="words" spellcheck="false"></textarea>
+      <p class="field-note">社名、氏名、ホスト名など。長い語から先に置き換えます。</p>
+    </div>
+
+    <section id="mask-result" hidden>
+      <h2>伏せた結果</h2>
+      <dl class="facts" id="counts"></dl>
+      <pre class="preview" id="masked" tabindex="0" aria-label="伏せた結果"></pre>
+      <p class="field-note">見つけられない書き方もあります。貼る前に目で確かめてください。</p>
+      <button type="button" class="primary" id="copy-masked">伏せた結果をコピー</button>
+      <p class="field-note" id="copy-masked-status" role="status"></p>
+
+      <h2>対応表</h2>
+      <div class="message" role="status">
+        <p>対応表には元の値が入っています。AI やチャットには貼らず、この端末の外に出さないでください。</p>
+      </div>
+      <p class="field-note">AI の答えを元に戻すときに使います。この画面を閉じなければ、保存しなくても戻せます。</p>
+      <button type="button" id="save-mapping">対応表を保存</button>
+      <p class="field-note" id="save-mapping-status" role="status"></p>
+    </section>
+  </section>
+
+  <section id="unmask-panel" hidden>
+    <h2>対応表</h2>
+    <p id="mapping-state" role="status"></p>
+    <FileDrop id="mapping-drop" accept=".json,application/json" note="伏せたときに保存した JSON ファイル。" />
+    <p class="message" id="mapping-error" role="alert" hidden></p>
+
+    <div class="field">
+      <label for="answer">AI の答え</label>
+      <textarea id="answer" spellcheck="false" placeholder="<IP_1> のような仮の値が入った文章を貼り付けてください"></textarea>
+    </div>
+
+    <section id="unmask-result" hidden>
+      <h2>戻した結果</h2>
+      <pre class="preview" id="restored" tabindex="0" aria-label="戻した結果"></pre>
+      <button type="button" class="primary" id="copy-restored">戻した結果をコピー</button>
+      <p class="field-note" id="copy-restored-status" role="status"></p>
+    </section>
+  </section>
+</Base>
+
+<style>
+  /* 「伏せる」と「元に戻す」の切り替え。このツールにしか無い部品。 */
+  .mode {
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: 1.5rem;
+  }
+
+  .mode legend {
+    flex-basis: 100%;
+  }
+
+  .mode label {
+    padding: 0.375rem 1.25rem;
+    border: 1px solid var(--blueprint);
+    color: var(--blueprint);
+    cursor: pointer;
+  }
+
+  .mode label + label {
+    border-left: 0;
+  }
+
+  .mode label:has(input:checked) {
+    background: var(--blueprint);
+    color: var(--paper);
+    font-weight: 700;
+  }
+
+  .mode label:has(input:focus-visible) {
+    outline: 3px solid var(--blueprint);
+    outline-offset: 2px;
+  }
+
+  .mode input {
+    position: absolute;
+    opacity: 0;
+  }
+
+  .choice {
+    display: inline-block;
+    margin-right: 1.25rem;
+  }
+
+  .words {
+    min-height: 5rem;
+  }
+</style>
+
+<script>
+  import { decodeText, detectEncoding } from '../../lib/encoding/encoding';
+  import {
+    MappingFormatError,
+    countByKind,
+    isMaskKind,
+    labelOf,
+    mask,
+    parseMapping,
+    unmask,
+    type MappingEntry,
+    type MaskKind,
+  } from '../../lib/masking/masking';
+  import { el, formatSize, saveFile, wireFileDrop } from '../../lib/ui';
+
+  const MAX_SOURCE_BYTES = 10 * 1024 * 1024;
+  const MAX_MAPPING_BYTES = 5 * 1024 * 1024;
+  const MAPPING_FILE_NAME = 'masking-mapping.json';
+
+  const maskPanel = el<HTMLElement>('mask-panel');
+  const unmaskPanel = el<HTMLElement>('unmask-panel');
+  const source = el<HTMLTextAreaElement>('source');
+  const words = el<HTMLTextAreaElement>('words');
+  const sourceLoaded = el<HTMLParagraphElement>('source-loaded');
+  const sourceError = el<HTMLParagraphElement>('source-error');
+  const maskResult = el<HTMLElement>('mask-result');
+  const counts = el<HTMLDListElement>('counts');
+  const maskedView = el<HTMLPreElement>('masked');
+  const answer = el<HTMLTextAreaElement>('answer');
+  const mappingState = el<HTMLParagraphElement>('mapping-state');
+  const mappingError = el<HTMLParagraphElement>('mapping-error');
+  const unmaskResult = el<HTMLElement>('unmask-result');
+  const restoredView = el<HTMLPreElement>('restored');
+  const kindBoxes = Array.from(document.querySelectorAll<HTMLInputElement>('input[name="kind"]'));
+  const modeRadios = Array.from(document.querySelectorAll<HTMLInputElement>('input[name="mode"]'));
+
+  let maskedMapping: MappingEntry[] = [];
+  // 元に戻すときに使う対応表。この画面で伏せたものか、選んだファイルのもの。後から来たほうを使う。
+  let current: { mapping: MappingEntry[]; from: string } | null = null;
+
+  function clearStatus(...ids: string[]): void {
+    for (const id of ids) el(id).textContent = '';
+  }
+
+  function selectedKinds(): Set<MaskKind> {
+    const kinds = new Set<MaskKind>(['word']);
+    for (const box of kindBoxes) {
+      if (box.checked && isMaskKind(box.value)) kinds.add(box.value);
+    }
+    return kinds;
+  }
+
+  function renderMask(): void {
+    clearStatus('copy-masked-status', 'save-mapping-status');
+    if (source.value === '') {
+      maskResult.hidden = true;
+      return;
+    }
+    const lines = words.value.split(/\r?\n/).map((w) => w.trim());
+    const result = mask(source.value, { kinds: selectedKinds(), words: lines });
+    maskedMapping = result.mapping;
+    current = { mapping: result.mapping, from: 'この画面で伏せたときの対応表' };
+    maskedView.textContent = result.masked;
+
+    const summary = countByKind(result.masked, result.mapping);
+    counts.replaceChildren(
+      ...(summary.length === 0
+        ? [factRow('置き換え', '見つかりませんでした')]
+        : summary.map(({ kind, occurrences, values }) =>
+            factRow(labelOf(kind), `${occurrences} か所（値は ${values} 種類）`),
+          )),
+    );
+    maskResult.hidden = false;
+    renderUnmask();
+  }
+
+  function factRow(term: string, detail: string): DocumentFragment {
+    const fragment = document.createDocumentFragment();
+    const dt = document.createElement('dt');
+    dt.textContent = term;
+    const dd = document.createElement('dd');
+    dd.textContent = detail;
+    fragment.append(dt, dd);
+    return fragment;
+  }
+
+  function renderUnmask(): void {
+    clearStatus('copy-restored-status');
+    mappingState.textContent = current
+      ? `${current.from}を使います（${current.mapping.length} 件）。別の対応表を使うときは、ファイルを選んでください。`
+      : '対応表のファイルを選んでください。この画面で伏せた直後なら、選ばなくても戻せます。';
+    if (!current || answer.value === '') {
+      unmaskResult.hidden = true;
+      return;
+    }
+    restoredView.textContent = unmask(answer.value, current.mapping);
+    unmaskResult.hidden = false;
+  }
+
+  function showSourceError(message: string): void {
+    sourceError.textContent = message;
+    sourceError.hidden = false;
+  }
+
+  async function loadSource(file: File): Promise<void> {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const encoding = detectEncoding(bytes);
+    if (!encoding) {
+      showSourceError(`${file.name} は文字として読めませんでした。テキストのファイルを選んでください。`);
+      return;
+    }
+    sourceError.hidden = true;
+    source.value = decodeText(bytes, encoding);
+    sourceLoaded.textContent = `${file.name}（${formatSize(file.size)}）を読み込みました。`;
+    renderMask();
+  }
+
+  function showMappingError(message: string): void {
+    mappingError.textContent = message;
+    mappingError.hidden = false;
+  }
+
+  async function loadMapping(file: File): Promise<void> {
+    try {
+      const mapping = parseMapping(await file.text());
+      current = { mapping, from: `${file.name} の対応表` };
+      mappingError.hidden = true;
+      renderUnmask();
+    } catch (error) {
+      if (!(error instanceof MappingFormatError)) throw error;
+      console.error(error);
+      showMappingError(`${file.name} は対応表として読めませんでした。${error.message}伏せたときに保存した JSON ファイルを選んでください。`);
+    }
+  }
+
+  async function copy(view: HTMLPreElement, statusId: string, done: string): Promise<void> {
+    const status = el(statusId);
+    try {
+      await navigator.clipboard.writeText(view.textContent ?? '');
+      status.textContent = done;
+    } catch (error) {
+      // ブラウザの設定でクリップボードへの書き込みが許されていないことがある。
+      // 結果の欄を選んだ状態にして、Ctrl+C で写せるようにする。
+      console.error(error);
+      getSelection()?.selectAllChildren(view);
+      view.focus();
+      status.textContent = 'コピーできませんでした。結果の欄を選んだので、Ctrl+C でコピーしてください。';
+    }
+  }
+
+  function saveMapping(): void {
+    saveFile(MAPPING_FILE_NAME, JSON.stringify(maskedMapping, null, 2), 'application/json');
+    el('save-mapping-status').textContent = `${MAPPING_FILE_NAME} として保存しました。`;
+  }
+
+  function switchMode(): void {
+    const unmasking = modeRadios.some((r) => r.checked && r.value === 'unmask');
+    maskPanel.hidden = unmasking;
+    unmaskPanel.hidden = !unmasking;
+  }
+
+  wireFileDrop({ id: 'source-drop', maxBytes: MAX_SOURCE_BYTES, onFile: loadSource, onError: showSourceError });
+  wireFileDrop({ id: 'mapping-drop', maxBytes: MAX_MAPPING_BYTES, onFile: loadMapping, onError: showMappingError });
+  source.addEventListener('input', renderMask);
+  words.addEventListener('input', renderMask);
+  for (const box of kindBoxes) box.addEventListener('change', renderMask);
+  answer.addEventListener('input', renderUnmask);
+  for (const radio of modeRadios) radio.addEventListener('change', switchMode);
+  el('copy-masked').addEventListener('click', () => copy(maskedView, 'copy-masked-status', '伏せた結果をコピーしました。'));
+  el('copy-restored').addEventListener('click', () =>
+    copy(restoredView, 'copy-restored-status', '戻した結果をコピーしました。'),
+  );
+  el('save-mapping').addEventListener('click', saveMapping);
+  renderUnmask();
+</script>
