@@ -20,7 +20,7 @@ export const TOOLS: readonly ToolMeta[] = [
     slug: 'masking',
     name: 'ログのマスキング',
     summary: 'IP アドレス・メールアドレス・キーなどを仮の値に置き換えます。対応表で元に戻せます。',
-    status: 'planned',
+    status: 'ready',
   },
   {
     slug: 'excel-to-markdown',
