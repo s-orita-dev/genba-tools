@@ -3,21 +3,24 @@ import Base from '../layouts/Base.astro';
 import { TOOLS } from '../tools/registry';
 import { CATEGORIES, type CategoryId } from '../tools/types';
 
+// No. は分類をまたいで通しで振る。機能一覧の表と同じ。
+let no = 0;
 const groups = (Object.keys(CATEGORIES) as CategoryId[])
-  .map((id) => ({ id, label: CATEGORIES[id].label, tools: TOOLS.filter((t) => t.category === id) }))
+  .map((id) => ({
+    id,
+    label: CATEGORIES[id].label,
+    tools: TOOLS.filter((t) => t.category === id).map((tool) => ({ tool, no: ++no })),
+  }))
   .filter((group) => group.tools.length > 0);
 ---
 
 <Base
-  title="現場ツール"
+  title="ツール一覧"
   description="日本の開発現場でよく使う変換や確認を、ブラウザの中だけで行うツール集です。ファイルは端末の外に出ません。"
 >
-  <section class="hero grid-paper">
-    <h1>社内のファイルを、<wbr />外に出さずに扱う。</h1>
-    <p class="lead">
-      文字化けした CSV、顧客名の入ったログ、Excel の設計書。Web の変換サイトに貼るのをためらうものを、このブラウザの中だけで処理します。登録は不要です。
-    </p>
-  </section>
+  <p class="lead">
+    文字化けした CSV、顧客名の入ったログ、Excel の設計書。Web の変換サイトに貼るのをためらうものを、このブラウザの中だけで処理します。登録は要りません。
+  </p>
 
   <div class="field search">
     <label for="search">ツールを探す</label>
@@ -31,27 +34,37 @@ const groups = (Object.keys(CATEGORIES) as CategoryId[])
     groups.map((group) => (
       <section class="group">
         <h2>{group.label}</h2>
-        <ul class="tool-list">
-          {group.tools.map((tool) => (
-            <li
-              data-search={[tool.name, tool.summary, ...tool.entries.map((e) => e.title)].join(' ').toLowerCase()}
-            >
-              <a class="tool-name" href={`/tools/${tool.slug}/`}>
-                {tool.name}
-              </a>
-              <p>{tool.summary}</p>
-              {tool.entries.length > 0 && (
-                <ul class="entry-links">
-                  {tool.entries.map((entry) => (
-                    <li>
-                      <a href={`/tools/${tool.slug}/${entry.slug}/`}>{entry.title}</a>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
-          ))}
-        </ul>
+        <table class="sheet-table tool-table">
+          <thead>
+            <tr>
+              <th class="col-no">No.</th>
+              <th class="col-name">ツール</th>
+              <th>できること</th>
+            </tr>
+          </thead>
+          <tbody>
+            {group.tools.map(({ tool, no }) => (
+              <tr data-search={[tool.name, tool.summary, ...tool.entries.map((e) => e.title)].join(' ').toLowerCase()}>
+                <td class="col-no">{no}</td>
+                <td class="col-name">
+                  <a href={`/tools/${tool.slug}/`}>{tool.name}</a>
+                </td>
+                <td>
+                  {tool.summary}
+                  {tool.entries.length > 0 && (
+                    <ul class="entry-links">
+                      {tool.entries.map((entry) => (
+                        <li>
+                          <a href={`/tools/${tool.slug}/${entry.slug}/`}>{entry.title}</a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </section>
     ))
   }
@@ -62,75 +75,81 @@ const groups = (Object.keys(CATEGORIES) as CategoryId[])
 
   const search = el<HTMLInputElement>('search');
   const empty = el('search-empty');
-  const items = Array.from(document.querySelectorAll<HTMLLIElement>('.tool-list > li'));
+  const rows = Array.from(document.querySelectorAll<HTMLTableRowElement>('.tool-table tbody tr'));
   const groups = Array.from(document.querySelectorAll<HTMLElement>('.group'));
 
   function filter(): void {
     // 空白で区切った語を、すべて含むツールだけを残す。
     const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
-    for (const item of items) {
-      const text = item.dataset.search ?? '';
-      item.hidden = !words.every((word) => text.includes(word));
+    for (const row of rows) {
+      const text = row.dataset.search ?? '';
+      row.hidden = !words.every((word) => text.includes(word));
     }
     for (const group of groups) {
-      group.hidden = group.querySelectorAll('.tool-list > li:not([hidden])').length === 0;
+      group.hidden = group.querySelectorAll('tbody tr:not([hidden])').length === 0;
     }
-    empty.hidden = items.some((item) => !item.hidden);
+    empty.hidden = rows.some((row) => !row.hidden);
   }
 
   search.addEventListener('input', filter);
 </script>
 
 <style>
-  .hero {
-    padding: calc(var(--cell) * 2) var(--cell);
-  }
-
-  .hero h1 {
-    font-size: clamp(1.75rem, 6vw, 2.5rem);
-    line-height: 1.35;
-    letter-spacing: 0.02em;
-    margin-bottom: 1rem;
-  }
-
-  .search {
-    margin-top: 2rem;
-  }
-
   .search input {
     width: 100%;
-    padding: 0.625rem 0.75rem;
   }
 
-  .tool-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    border-top: 1px solid var(--grid);
+  .col-no {
+    width: 3rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
   }
 
-  .tool-list > li {
-    padding: 1rem 0;
-    border-bottom: 1px solid var(--grid);
-  }
-
-  .tool-list p {
-    margin: 0.25rem 0 0;
-    color: var(--ink-soft);
-  }
-
-  .tool-name {
+  .col-name {
+    width: 14rem;
     font-weight: 700;
-    font-size: 1.0625rem;
   }
 
   .entry-links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.125rem 1.25rem;
-    list-style: none;
-    margin: 0.5rem 0 0;
-    padding: 0;
+    margin: 0.25rem 0 0;
+    padding-left: 1.25rem;
     font-size: 0.875rem;
+  }
+
+  /* 狭い画面では、表を縦に積む。 */
+  @media (max-width: 40rem) {
+    .tool-table thead {
+      display: none;
+    }
+
+    .tool-table tr {
+      display: block;
+      border: 1px solid var(--rule);
+      border-bottom-width: 0;
+    }
+
+    .tool-table tr:last-child {
+      border-bottom-width: 1px;
+    }
+
+    .tool-table td {
+      display: block;
+      width: auto;
+      border: 0;
+      padding-block: 0.125rem;
+      text-align: left;
+    }
+
+    .tool-table td.col-no {
+      display: none;
+    }
+
+    .tool-table td:first-of-type + td {
+      padding-top: 0.5rem;
+    }
+
+    .tool-table td:last-child {
+      padding-bottom: 0.5rem;
+    }
   }
 </style>

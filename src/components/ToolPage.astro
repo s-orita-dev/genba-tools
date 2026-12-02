@@ -5,6 +5,7 @@ import EncodingTool from '../tools/custom/EncodingTool.astro';
 import ExcelToMarkdownTool from '../tools/custom/ExcelToMarkdownTool.astro';
 import MaskingTool from '../tools/custom/MaskingTool.astro';
 import { getTextTool, getTool } from '../tools/registry';
+import { CATEGORIES } from '../tools/types';
 import TextToolPage from './TextToolPage.astro';
 
 interface Props {
@@ -32,8 +33,11 @@ const preset = entry?.preset ?? {};
 const others = tool.entries.filter((e) => e !== entry);
 ---
 
-<Base title={entry?.title ?? tool.name} description={entry?.summary ?? tool.summary}>
-  <h1>{entry?.title ?? tool.name}</h1>
+<Base
+  title={entry?.title ?? tool.name}
+  description={entry?.summary ?? tool.summary}
+  category={CATEGORIES[tool.category].label}
+>
   <p class="lead">{entry?.summary ?? tool.summary}</p>
   {
     entry && (

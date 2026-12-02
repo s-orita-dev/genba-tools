@@ -1,11 +1,14 @@
 ---
 interface Props {
+  /** 文書名の欄と <title> に出す。 */
   title: string;
   description: string;
+  /** 分類の欄に出す。トップページなど分類の無いページでは省く。 */
+  category?: string;
 }
 
 const SITE_NAME = '現場ツール';
-const { title, description } = Astro.props;
+const { title, description, category } = Astro.props;
 const fullTitle = title === SITE_NAME ? SITE_NAME : `${title} | ${SITE_NAME}`;
 ---
 
@@ -19,48 +22,71 @@ const fullTitle = title === SITE_NAME ? SITE_NAME : `${title} | ${SITE_NAME}`;
     <meta name="description" content={description} />
   </head>
   <body>
-    <header class="site-header">
-      <a class="site-name" href="/">{SITE_NAME}</a>
-      <p class="site-promise">ファイルはこの端末の中だけで処理します</p>
-    </header>
-    <main>
-      <slot />
-    </main>
-    <footer class="site-footer">
-      <p>
-        このサイトは、開いたあとは通信をしません。選んだファイルや貼り付けた内容がサーバーに送られることはありません。
-      </p>
-    </footer>
+    <div class="sheet">
+      <!-- 設計書の先頭にある、文書の欄と承認印の欄。承認印の代わりに「外部送信 なし」を押す。 -->
+      <header class="doc-head">
+        <div class="doc-label">システム名</div>
+        <div class="doc-value"><a href="/">{SITE_NAME}</a></div>
+        <div class="doc-label">文書名</div>
+        <div class="doc-value"><h1>{title}</h1></div>
+        <div class="doc-label">分類</div>
+        <div class="doc-value">{category ?? '全体'}</div>
+        <div class="doc-stamp">
+          <div class="doc-label">外部送信</div>
+          <div class="stamp-cell"><span class="stamp">なし</span></div>
+        </div>
+      </header>
+      <main>
+        <slot />
+      </main>
+      <footer class="site-footer">
+        <p>
+          このサイトは、開いたあとは通信をしません。選んだファイルや貼り付けた内容がサーバーに送られることはありません。
+        </p>
+      </footer>
+    </div>
   </body>
 </html>
 
 <style is:global>
-  /* 青焼きの図面と方眼紙から取った色。外部のフォントや画像は読み込まない。 */
+  /*
+   * Excel で書かれた設計書と帳票の見た目に合わせる。
+   * 白い用紙、黒い罫線、見出しのセルは薄い青、入力するセルは薄い黄色、角は丸めない。
+   * 朱色は「外部送信 なし」の印にだけ使う。外部のフォントや画像は読み込まない。
+   */
   :root {
-    --paper: #fbfcfa;
-    --ink: #1b2430;
-    --ink-soft: #55606e;
-    --blueprint: #1f4e9c;
-    --grid: #d6dee8;
-    --safe: #0b7a54;
-    --warn: #a6480a;
-    --warn-bg: #fdf1e3;
-    --field: #ffffff;
+    --desk: #e9e9e4;
+    --paper: #ffffff;
+    --ink: #000000;
+    --ink-soft: #595959;
+    --rule: #000000;
+    --grid: #bfbfbf;
+    --head: #ddebf7;
+    --field: #fffbd6;
+    --blueprint: #0563c1;
+    --stamp: #d7352b;
+    --safe: #1e6b3a;
+    --warn: #b3261e;
+    --warn-bg: #fce4d6;
     --cell: 1.5rem;
     color-scheme: light dark;
   }
 
   @media (prefers-color-scheme: dark) {
     :root {
-      --paper: #10254a;
-      --ink: #eaf1fb;
-      --ink-soft: #a9bbd6;
-      --blueprint: #9cc3ff;
-      --grid: #25407a;
-      --safe: #6fdcb0;
-      --warn: #ffc27a;
-      --warn-bg: #3a2a14;
-      --field: #0b1c3a;
+      --desk: #121212;
+      --paper: #1e1e1e;
+      --ink: #f2f2f2;
+      --ink-soft: #b0b0b0;
+      --rule: #d0d0d0;
+      --grid: #4d4d4d;
+      --head: #223a55;
+      --field: #37331c;
+      --blueprint: #8ab8f0;
+      --stamp: #ff7468;
+      --safe: #7fd6a0;
+      --warn: #ff8a80;
+      --warn-bg: #44241f;
     }
   }
 
@@ -68,68 +94,140 @@ const fullTitle = title === SITE_NAME ? SITE_NAME : `${title} | ${SITE_NAME}`;
   *::before,
   *::after {
     box-sizing: border-box;
+    border-radius: 0;
   }
 
   body {
     margin: 0;
-    background: var(--paper);
+    background: var(--desk);
     color: var(--ink);
-    font-family: 'BIZ UDPGothic', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', Meiryo, sans-serif;
+    font-family: 'BIZ UDPGothic', 'MS PGothic', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', Meiryo, sans-serif;
     font-size: 1rem;
-    line-height: 1.8;
+    line-height: 1.75;
   }
 
-  .site-header,
-  main,
-  .site-footer {
-    max-width: 46rem;
-    margin-inline: auto;
-    padding-inline: 1rem;
+  /* 用紙。印刷プレビューのように、机の上に 1 枚置く。 */
+  .sheet {
+    max-width: 52rem;
+    margin: 1.5rem auto;
+    padding: 2rem 2.5rem 2.5rem;
+    background: var(--paper);
+    border: 1px solid var(--grid);
   }
 
-  .site-header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.25rem 1rem;
-    padding-block: 1rem;
-    border-bottom: 2px solid var(--blueprint);
+  @media (max-width: 40rem) {
+    .sheet {
+      margin: 0;
+      padding: 1rem 1rem 2rem;
+      border: 0;
+    }
   }
 
-  .site-name {
-    font-weight: 700;
-    font-size: 1.125rem;
-    color: var(--ink);
+  /* 文書の欄。左に項目名のセル、右に値のセル、右端に印の欄。 */
+  .doc-head {
+    display: grid;
+    grid-template-columns: max-content 1fr 5.5rem;
+    border: 1px solid var(--rule);
+    border-width: 1px 0 0 1px;
+  }
+
+  .doc-label,
+  .doc-value,
+  .stamp-cell {
+    border: 1px solid var(--rule);
+    border-width: 0 1px 1px 0;
+    padding: 0.25rem 0.75rem;
+  }
+
+  .doc-label {
+    background: var(--head);
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+
+  .doc-value {
+    grid-column: 2;
+    min-width: 0;
+  }
+
+  .doc-value a {
+    color: inherit;
     text-decoration: none;
   }
 
-  .site-promise {
+  .doc-value a:hover {
+    text-decoration: underline;
+  }
+
+  .doc-head h1 {
     margin: 0;
-    font-size: 0.875rem;
-    color: var(--safe);
+    font-size: 1.375rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .doc-stamp {
+    grid-column: 3;
+    grid-row: 1 / span 3;
+    display: grid;
+    grid-template-rows: auto 1fr;
+  }
+
+  .doc-stamp .doc-label {
+    text-align: center;
+    padding-inline: 0.25rem;
+  }
+
+  .stamp-cell {
+    display: grid;
+    place-items: center;
+    padding: 0.375rem;
+  }
+
+  /* 朱肉の印。このサイトで朱色を使うのはここだけ。 */
+  .stamp {
+    display: grid;
+    place-items: center;
+    width: 3.5rem;
+    height: 3.5rem;
+    border: 2px solid var(--stamp);
+    border-radius: 50%;
+    color: var(--stamp);
+    font-family: 'BIZ UDPMincho', 'MS PMincho', 'Hiragino Mincho ProN', serif;
+    font-weight: 700;
+    font-size: 1.125rem;
+    letter-spacing: 0.05em;
+    transform: rotate(-7deg);
   }
 
   main {
-    padding-block: 2rem 4rem;
+    padding-block: 1.5rem 3rem;
+    /* 見出しに、設計書と同じ章の番号を振る。表示されていない章は数えない。 */
+    counter-reset: chapter;
   }
 
   .site-footer {
-    padding-block: 1.5rem 3rem;
-    border-top: 1px solid var(--grid);
+    padding-top: 1rem;
+    border-top: 1px solid var(--rule);
     font-size: 0.875rem;
     color: var(--ink-soft);
   }
 
-  h1 {
-    font-size: 1.75rem;
-    line-height: 1.4;
-    margin: 0 0 0.75rem;
+  .site-footer p {
+    margin: 0;
   }
 
   h2 {
-    font-size: 1.125rem;
-    margin: 2.5rem 0 0.75rem;
+    margin: 2.25rem 0 0.75rem;
+    padding-bottom: 0.125rem;
+    border-bottom: 1px solid var(--rule);
+    font-size: 1.0625rem;
+    line-height: 1.6;
+  }
+
+  h2::before {
+    counter-increment: chapter;
+    content: counter(chapter) '. ';
   }
 
   a {
@@ -143,16 +241,16 @@ const fullTitle = title === SITE_NAME ? SITE_NAME : `${title} | ${SITE_NAME}`;
 
   .lead {
     margin: 0;
-    color: var(--ink-soft);
   }
 
-  /* 方眼紙。Excel 方眼紙の設計書になじんだ人に向けた、このサイトの目印。 */
+  /* 方眼紙。ファイルを置く枠の目印に使う。 */
   .grid-paper {
     background-image:
       linear-gradient(var(--grid) 1px, transparent 1px),
       linear-gradient(90deg, var(--grid) 1px, transparent 1px);
     background-size: var(--cell) var(--cell);
-    border: 1px solid var(--grid);
+    background-color: var(--field);
+    border: 1px solid var(--rule);
   }
 
   /* ここから下は、各ツールの画面で共通に使う部品。docs/design.md に使い方がある。 */
@@ -160,7 +258,7 @@ const fullTitle = title === SITE_NAME ? SITE_NAME : `${title} | ${SITE_NAME}`;
   .drop {
     display: block;
     margin-top: 1.5rem;
-    padding: calc(var(--cell) * 2) var(--cell);
+    padding: var(--cell);
     cursor: pointer;
     position: relative;
   }
@@ -178,31 +276,48 @@ const fullTitle = title === SITE_NAME ? SITE_NAME : `${title} | ${SITE_NAME}`;
     cursor: pointer;
   }
 
+  /* 方眼の線の上でも読めるように、文字の下を用紙の色で塗る。 */
+  .drop-title,
+  .drop-note {
+    width: fit-content;
+    padding-inline: 0.375rem;
+    background: var(--paper);
+  }
+
   .drop-title {
     display: block;
     font-weight: 700;
-    font-size: 1.125rem;
   }
 
   .drop-note {
+    display: block;
     color: var(--ink-soft);
     font-size: 0.875rem;
   }
 
+  /* 項目と値の表。項目名のセルは薄い青。 */
   .facts {
     display: grid;
     grid-template-columns: max-content 1fr;
-    gap: 0.25rem 1.5rem;
     margin: 0;
+    border: 1px solid var(--rule);
+    border-width: 1px 0 0 1px;
+  }
+
+  .facts dt,
+  .facts dd {
+    margin: 0;
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--rule);
+    border-width: 0 1px 1px 0;
   }
 
   .facts dt {
-    color: var(--ink-soft);
+    background: var(--head);
+    font-size: 0.875rem;
   }
 
   .facts dd {
-    margin: 0;
-    font-weight: 700;
     overflow-wrap: anywhere;
   }
 
@@ -221,7 +336,6 @@ const fullTitle = title === SITE_NAME ? SITE_NAME : `${title} | ${SITE_NAME}`;
     display: block;
     padding: 0;
     font-size: 0.875rem;
-    color: var(--ink-soft);
   }
 
   fieldset.field {
@@ -236,16 +350,16 @@ const fullTitle = title === SITE_NAME ? SITE_NAME : `${title} | ${SITE_NAME}`;
     color: var(--ink-soft);
   }
 
+  /* 入力するセルは薄い黄色。Excel の入力用の帳票と同じ決まり。 */
   select,
-  button,
   textarea,
   input[type='text'],
   input[type='number'] {
     font: inherit;
     color: var(--ink);
     background: var(--field);
-    border: 1px solid var(--ink-soft);
-    padding: 0.375rem 0.75rem;
+    border: 1px solid var(--rule);
+    padding: 0.3125rem 0.625rem;
   }
 
   textarea {
@@ -256,17 +370,31 @@ const fullTitle = title === SITE_NAME ? SITE_NAME : `${title} | ${SITE_NAME}`;
   }
 
   button {
+    font: inherit;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    padding: 0.3125rem 1rem;
     cursor: pointer;
+  }
+
+  button:hover {
+    background: var(--head);
   }
 
   /* 画面ごとに 1 つだけ置く、主な操作のボタン。 */
   .primary {
     margin-top: 1.5rem;
-    padding: 0.625rem 1.5rem;
-    background: var(--blueprint);
-    border-color: var(--blueprint);
+    padding: 0.5rem 1.5rem;
+    background: var(--ink);
+    border-color: var(--ink);
     color: var(--paper);
     font-weight: 700;
+  }
+
+  .primary:hover {
+    background: var(--blueprint);
+    border-color: var(--blueprint);
   }
 
   .mono,
@@ -279,20 +407,20 @@ const fullTitle = title === SITE_NAME ? SITE_NAME : `${title} | ${SITE_NAME}`;
 
   .preview {
     margin: 1rem 0 0;
-    padding: 0.75rem 1rem;
+    padding: 0.5rem 0.75rem;
     max-height: 16rem;
     overflow: auto;
-    background: var(--field);
-    border: 1px solid var(--grid);
+    background: var(--paper);
+    border: 1px solid var(--rule);
     white-space: pre;
   }
 
   /* 注意や失敗の知らせ。 */
   .message {
     margin: 1rem 0 0;
-    padding: 0.75rem 1rem;
+    padding: 0.5rem 0.75rem;
     background: var(--warn-bg);
-    border-left: 4px solid var(--warn);
+    border: 1px solid var(--warn);
   }
 
   .message p,
@@ -309,7 +437,6 @@ const fullTitle = title === SITE_NAME ? SITE_NAME : `${title} | ${SITE_NAME}`;
     display: inline-block;
     margin-right: 1.25rem;
     font-size: 1rem;
-    color: var(--ink);
   }
 
   /* 主な操作のボタンの横に、ほかのボタンを並べる。 */
@@ -322,5 +449,26 @@ const fullTitle = title === SITE_NAME ? SITE_NAME : `${title} | ${SITE_NAME}`;
 
   .actions button {
     margin-top: 1.5rem;
+  }
+
+  /* 一覧の表。見出しの行は薄い青。 */
+  .sheet-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .sheet-table th,
+  .sheet-table td {
+    padding: 0.375rem 0.75rem;
+    border: 1px solid var(--rule);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .sheet-table th {
+    background: var(--head);
+    font-size: 0.875rem;
+    font-weight: 400;
+    white-space: nowrap;
   }
 </style>

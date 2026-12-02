@@ -15,6 +15,7 @@ const others = tool.options.filter((o) => o.kind !== 'checkbox');
 ---
 
 <div id="text-tool" data-slug={tool.slug}>
+  <h2>{tool.input ? '入力' : '設定'}</h2>
   {
     tool.input && (
       <div class="field">
