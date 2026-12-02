@@ -1,0 +1,16 @@
+---
+// ファイルを選ぶ枠。動きは src/lib/ui.ts の wireFileDrop で付ける。
+interface Props {
+  id: string;
+  note: string;
+  accept?: string;
+}
+
+const { id, note, accept } = Astro.props;
+---
+
+<label class="drop grid-paper" id={id}>
+  <input type="file" id={`${id}-input`} accept={accept} />
+  <span class="drop-title">ファイルを選ぶか、ここに置く</span>
+  <span class="drop-note">{note}</span>
+</label>
