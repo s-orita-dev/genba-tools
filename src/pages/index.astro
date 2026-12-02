@@ -1,0 +1,81 @@
+---
+import Base from '../layouts/Base.astro';
+import { TOOLS } from '../tools/registry';
+---
+
+<Base
+  title="現場ツール"
+  description="日本の開発現場でよく使う変換や確認を、ブラウザの中だけで行うツール集です。ファイルは端末の外に出ません。"
+>
+  <section class="hero grid-paper">
+    <h1>社内のファイルを、<wbr />外に出さずに扱う。</h1>
+    <p class="lead">
+      文字化けした CSV、顧客名の入ったログ、Excel の設計書。Web の変換サイトに貼るのをためらうものを、このブラウザの中だけで処理します。登録は不要です。
+    </p>
+  </section>
+
+  <h2>ツール</h2>
+  <ul class="tool-list">
+    {
+      TOOLS.map((tool) => (
+        <li>
+          {tool.status === 'ready' ? (
+            <a class="tool-name" href={`/tools/${tool.slug}/`}>
+              {tool.name}
+            </a>
+          ) : (
+            <span class="tool-name">
+              {tool.name}
+              <span class="tool-planned">準備中</span>
+            </span>
+          )}
+          <p>{tool.summary}</p>
+        </li>
+      ))
+    }
+  </ul>
+</Base>
+
+<style>
+  .hero {
+    padding: calc(var(--cell) * 2) var(--cell);
+  }
+
+  .hero h1 {
+    font-size: clamp(1.75rem, 6vw, 2.5rem);
+    line-height: 1.35;
+    letter-spacing: 0.02em;
+    margin-bottom: 1rem;
+  }
+
+  .tool-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--grid);
+  }
+
+  .tool-list li {
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--grid);
+  }
+
+  .tool-list p {
+    margin: 0.25rem 0 0;
+    color: var(--ink-soft);
+  }
+
+  .tool-name {
+    font-weight: 700;
+    font-size: 1.0625rem;
+  }
+
+  .tool-planned {
+    margin-left: 0.5rem;
+    padding: 0.125rem 0.5rem;
+    border: 1px solid var(--grid);
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: var(--ink-soft);
+  }
+</style>
