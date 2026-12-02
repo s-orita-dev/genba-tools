@@ -1,0 +1,533 @@
+---
+import FileDrop from '../../components/FileDrop.astro';
+import type { OptionValues } from '../types';
+
+interface Props {
+  /** 入口ページの設定。view（side・unified）、whitespace（none・amount・all）、ignoreNewline、ignoreCase。 */
+  preset: OptionValues;
+}
+
+const { preset } = Astro.props;
+---
+
+<div
+  id="diff-preset"
+  data-view={preset.view}
+  data-whitespace={preset.whitespace}
+  data-ignore-newline={preset.ignoreNewline}
+  data-ignore-case={preset.ignoreCase}
+  hidden
+>
+</div>
+
+<div class="sides">
+  <div class="side">
+    <FileDrop id="before-drop" note="変更前のファイル。10 MB まで。中身は下の欄に入ります。" />
+    <p class="message" id="before-error" role="alert" hidden></p>
+    <div class="field">
+      <label for="before">変更前</label>
+      <textarea id="before" spellcheck="false" wrap="off" placeholder="ここに貼り付けることもできます"></textarea>
+      <p class="field-note" id="before-name"></p>
+    </div>
+  </div>
+  <div class="side">
+    <FileDrop id="after-drop" note="変更後のファイル。10 MB まで。中身は下の欄に入ります。" />
+    <p class="message" id="after-error" role="alert" hidden></p>
+    <div class="field">
+      <label for="after">変更後</label>
+      <textarea id="after" spellcheck="false" wrap="off" placeholder="ここに貼り付けることもできます"></textarea>
+      <p class="field-note" id="after-name"></p>
+    </div>
+  </div>
+</div>
+
+<div class="row">
+  <div class="field">
+    <label for="view">表示</label>
+    <select id="view">
+      <option value="side">横に並べる</option>
+      <option value="unified">1 列に並べる</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="whitespace">空白</label>
+    <select id="whitespace">
+      <option value="none">空白の違いも示す</option>
+      <option value="amount">空白の数の違いと行末の空白を無視する</option>
+      <option value="all">空白をすべて無視する</option>
+    </select>
+  </div>
+</div>
+<fieldset class="field checks">
+  <legend>ほかに無視する違い</legend>
+  <label><input type="checkbox" id="ignore-newline" /> 改行コード（CRLF と LF）</label>
+  <label><input type="checkbox" id="ignore-case" /> 英字の大文字と小文字</label>
+  <p class="field-note">改行コードの違いは、ファイルを読み込んだときに比べます。欄に貼り付けた文章の改行は、ブラウザが LF にそろえます。</p>
+</fieldset>
+
+<section id="result" hidden>
+  <h2>比べた結果</h2>
+  <dl class="facts">
+    <dt>結果</dt>
+    <dd id="summary"></dd>
+  </dl>
+  <div class="message" id="notes" role="status" hidden><ul id="note-list"></ul></div>
+
+  <div class="diff-wrap" id="diff-wrap">
+    <table class="sheet-table diff" id="diff-table"></table>
+  </div>
+
+  <div class="actions">
+    <button type="button" class="primary" id="copy">差分をコピー</button>
+    <button type="button" id="save">差分を保存</button>
+  </div>
+  <p class="field-note">コピーと保存は unified 形式（git diff や patch と同じ形）です。違う所の前後 3 行を付けます。</p>
+  <p class="field-note" id="done" role="status"></p>
+</section>
+
+<style>
+  .sides {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: 0 1.5rem;
+  }
+
+  .side .drop {
+    padding: 0.75rem;
+  }
+
+  .side textarea {
+    min-height: 14rem;
+  }
+
+  /* 差分の色は、Excel の条件付き書式の「悪い」「良い」と同じ組み合わせ。色だけに頼らないよう、行の頭に - と + を付ける。 */
+  .diff {
+    --del-bg: #ffc7ce;
+    --del-ink: #9c0006;
+    --del-mark: #ff8f9e;
+    --ins-bg: #c6efce;
+    --ins-ink: #006100;
+    --ins-mark: #82d49a;
+    table-layout: fixed;
+    margin-top: 1rem;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .diff {
+      --del-bg: #4a1f26;
+      --del-ink: #ffb3bd;
+      --del-mark: #7d2b38;
+      --ins-bg: #1d3d27;
+      --ins-ink: #a6e9b8;
+      --ins-mark: #2f6b42;
+    }
+  }
+
+  .diff-wrap {
+    max-height: 40rem;
+    overflow: auto;
+  }
+
+  .diff :global(td),
+  .diff :global(th) {
+    padding: 0.125rem 0.375rem;
+  }
+
+  .diff :global(.no) {
+    width: 3.5rem;
+    text-align: right;
+    color: var(--ink-soft);
+    background: var(--head);
+  }
+
+  .diff :global(.sign) {
+    width: 1.5rem;
+    text-align: center;
+  }
+
+  .diff :global(.code) {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .diff :global(.del) {
+    background: var(--del-bg);
+    color: var(--del-ink);
+  }
+
+  .diff :global(.ins) {
+    background: var(--ins-bg);
+    color: var(--ins-ink);
+  }
+
+  /* 行の中で違う文字。色に加えて下線を引く。 */
+  .diff :global(.del .changed) {
+    background: var(--del-mark);
+    text-decoration: underline;
+  }
+
+  .diff :global(.ins .changed) {
+    background: var(--ins-mark);
+    text-decoration: underline;
+  }
+
+  .diff :global(.empty) {
+    background: var(--desk);
+  }
+
+  .diff :global(.skip) {
+    color: var(--ink-soft);
+    text-align: center;
+  }
+
+  .diff :global(.eol) {
+    margin-left: 0.5rem;
+    padding: 0 0.25rem;
+    border: 1px solid currentColor;
+    font-size: 0.75rem;
+  }
+
+  @media (max-width: 40rem) {
+    .diff :global(.no) {
+      width: 2.5rem;
+    }
+  }
+</style>
+
+<script>
+  import { decodeText, detectEncoding } from '../../lib/encoding/encoding';
+  import {
+    describeEol,
+    diffText,
+    formatUnified,
+    toHunks,
+    toSideBySide,
+    type DiffLine,
+    type DiffOptions,
+    type DiffResult,
+    type Segment,
+    type WhitespaceMode,
+  } from '../../lib/text-diff/diff';
+  import { copyText, el, formatSize, saveFile, wireFileDrop } from '../../lib/ui';
+
+  const MAX_BYTES = 10 * 1024 * 1024;
+  // 5 万行で 40 ミリ秒ほど（手元の計測）。打つたびに比べ直すと重いので、入力が止まってから比べる。
+  const DIFF_DELAY_MS = 250;
+  // 表に出す行の数の上限。DOM の行が多すぎると、スクロールが重くなる。コピーと保存は全部。
+  const MAX_ROWS = 3000;
+  const CONTEXT = 3;
+
+  const beforeArea = el<HTMLTextAreaElement>('before');
+  const afterArea = el<HTMLTextAreaElement>('after');
+  const viewSelect = el<HTMLSelectElement>('view');
+  const whitespaceSelect = el<HTMLSelectElement>('whitespace');
+  const ignoreNewline = el<HTMLInputElement>('ignore-newline');
+  const ignoreCase = el<HTMLInputElement>('ignore-case');
+  const result = el<HTMLElement>('result');
+  const summary = el('summary');
+  const notes = el<HTMLDivElement>('notes');
+  const noteList = el<HTMLUListElement>('note-list');
+  const table = el<HTMLTableElement>('diff-table');
+  const done = el<HTMLParagraphElement>('done');
+
+  const names = { before: '', after: '' };
+  // 読み込んだファイルの文字そのもの。textarea に入れると CRLF が LF に変わるので、改行コードを比べるために別に持つ。
+  // 欄を書き換えたら、欄の文字を使う。
+  const loadedText: { before: string | null; after: string | null } = { before: null, after: null };
+  let current: DiffResult | null = null;
+  let pending: ReturnType<typeof setTimeout> | undefined;
+
+  function options(): DiffOptions {
+    return {
+      whitespace: whitespaceSelect.value as WhitespaceMode,
+      ignoreNewline: ignoreNewline.checked,
+      ignoreCase: ignoreCase.checked,
+    };
+  }
+
+  function cell(tag: 'td' | 'th', className: string, text = ''): HTMLTableCellElement {
+    const node = document.createElement(tag);
+    node.className = className;
+    node.textContent = text;
+    return node;
+  }
+
+  /** 行の中身のセル。違う文字には印を付け、改行の違いや最後の改行が無いことを書き添える。 */
+  function codeCell(className: string, text: string, segments: Segment[] | null, eolNote: string): HTMLTableCellElement {
+    const node = cell('td', `code mono ${className}`);
+    if (segments) {
+      for (const segment of segments) {
+        const span = document.createElement('span');
+        if (segment.changed) span.className = 'changed';
+        span.textContent = segment.text;
+        node.append(span);
+      }
+    } else {
+      node.textContent = text;
+    }
+    if (eolNote) {
+      const tag = document.createElement('span');
+      tag.className = 'eol';
+      tag.textContent = eolNote;
+      node.append(tag);
+    }
+    return node;
+  }
+
+  /** 変わった行で、相手と行の終わりが違うとき、または最後の行に改行が無いときに書き添える。 */
+  function eolNote(line: DiffLine, other: DiffLine | null): string {
+    if (line.op === 'equal') return '';
+    if (line.eol === '') return '最後の改行なし';
+    if (ignoreNewline.checked) return '';
+    if (other && other.op !== 'equal' && other.eol !== '' && other.eol !== line.eol) return describeEol(line.eol);
+    return '';
+  }
+
+  function skipRow(columns: number, count: number): HTMLTableRowElement {
+    const row = document.createElement('tr');
+    const td = cell('td', 'skip', `同じ行が ${count.toLocaleString()} 行続きます`);
+    td.colSpan = columns;
+    row.append(td);
+    return row;
+  }
+
+  function headRow(labels: [string, string][]): HTMLTableSectionElement {
+    const head = document.createElement('thead');
+    const row = document.createElement('tr');
+    for (const [className, label] of labels) row.append(cell('th', className, label));
+    head.append(row);
+    return head;
+  }
+
+  function renderSide(lines: readonly DiffLine[], body: HTMLTableSectionElement): number {
+    let shown = 0;
+    let previousEnd = 0;
+    for (const hunk of toHunks(lines, CONTEXT)) {
+      const start = lines.indexOf(hunk.lines[0], previousEnd);
+      if (start > previousEnd) body.append(skipRow(6, start - previousEnd));
+      previousEnd = start + hunk.lines.length;
+      for (const { left, right } of toSideBySide(hunk.lines)) {
+        if (shown >= MAX_ROWS) return shown;
+        const row = document.createElement('tr');
+        if (left) {
+          const changed = left.op === 'delete';
+          const kind = changed ? 'del' : '';
+          row.append(
+            cell('td', 'no mono', String(left.oldNo)),
+            cell('td', `sign mono ${kind}`, changed ? '-' : ''),
+            codeCell(kind, left.oldText, changed ? left.segments : null, eolNote(left, right)),
+          );
+        } else {
+          row.append(cell('td', 'no empty'), cell('td', 'sign empty'), cell('td', 'code empty'));
+        }
+        if (right) {
+          const changed = right.op === 'insert';
+          const kind = changed ? 'ins' : '';
+          row.append(
+            cell('td', 'no mono', String(right.newNo)),
+            cell('td', `sign mono ${kind}`, changed ? '+' : ''),
+            codeCell(kind, right.text, changed ? right.segments : null, eolNote(right, left)),
+          );
+        } else {
+          row.append(cell('td', 'no empty'), cell('td', 'sign empty'), cell('td', 'code empty'));
+        }
+        body.append(row);
+        shown += 1;
+      }
+    }
+    if (previousEnd < lines.length) body.append(skipRow(6, lines.length - previousEnd));
+    return shown;
+  }
+
+  function renderUnified(lines: readonly DiffLine[], body: HTMLTableSectionElement): number {
+    let shown = 0;
+    let previousEnd = 0;
+    for (const hunk of toHunks(lines, CONTEXT)) {
+      const start = lines.indexOf(hunk.lines[0], previousEnd);
+      if (start > previousEnd) body.append(skipRow(4, start - previousEnd));
+      previousEnd = start + hunk.lines.length;
+      // 対になる行を探すため、横に並べる形の対を使う。
+      const pairOf = new Map<DiffLine, DiffLine | null>();
+      for (const { left, right } of toSideBySide(hunk.lines)) {
+        if (left) pairOf.set(left, right);
+        if (right && right !== left) pairOf.set(right, left);
+      }
+      for (const line of hunk.lines) {
+        if (shown >= MAX_ROWS) return shown;
+        const kind = line.op === 'delete' ? 'del' : line.op === 'insert' ? 'ins' : '';
+        const sign = line.op === 'delete' ? '-' : line.op === 'insert' ? '+' : '';
+        const row = document.createElement('tr');
+        row.append(
+          cell('td', 'no mono', line.oldNo === null ? '' : String(line.oldNo)),
+          cell('td', 'no mono', line.newNo === null ? '' : String(line.newNo)),
+          cell('td', `sign mono ${kind}`, sign),
+          codeCell(kind, line.text, line.op === 'equal' ? null : line.segments, eolNote(line, pairOf.get(line) ?? null)),
+        );
+        body.append(row);
+        shown += 1;
+      }
+    }
+    if (previousEnd < lines.length) body.append(skipRow(4, lines.length - previousEnd));
+    return shown;
+  }
+
+  function renderTable(diff: DiffResult): boolean {
+    const body = document.createElement('tbody');
+    const side = viewSelect.value === 'side';
+    const head = side
+      ? headRow([
+          ['no', '行'],
+          ['sign', ''],
+          ['', '変更前'],
+          ['no', '行'],
+          ['sign', ''],
+          ['', '変更後'],
+        ])
+      : headRow([
+          ['no', '前'],
+          ['no', '後'],
+          ['sign', ''],
+          ['', '内容'],
+        ]);
+    const shown = side ? renderSide(diff.lines, body) : renderUnified(diff.lines, body);
+    table.replaceChildren(head, body);
+    return shown >= MAX_ROWS;
+  }
+
+  function render(): void {
+    clearTimeout(pending);
+    pending = undefined;
+    done.textContent = '';
+    const before = loadedText.before ?? beforeArea.value;
+    const after = loadedText.after ?? afterArea.value;
+    if (before === '' && after === '') {
+      result.hidden = true;
+      current = null;
+      return;
+    }
+    const started = performance.now();
+    current = diffText(before, after, options());
+    console.debug(`差分の計算: ${(performance.now() - started).toFixed(1)} ms`);
+
+    summary.textContent = current.same
+      ? '違いはありません。'
+      : `消した行 ${current.removed.toLocaleString()} 行、足した行 ${current.added.toLocaleString()} 行`;
+    const truncated = current.same ? false : renderTable(current);
+    el('diff-wrap').hidden = current.same;
+
+    const messages = [
+      current.approximate &&
+        '違いが大きすぎるため、一部は最も短い差分を探さずに「まとめて消して、まとめて足した」形で示しています。',
+      current.charLevelSkipped,
+      truncated && `表には先頭の ${MAX_ROWS.toLocaleString()} 行だけを出しています。コピーと保存は全部です。`,
+    ].filter((m): m is string => typeof m === 'string' && m !== '');
+    noteList.replaceChildren(
+      ...messages.map((m) => {
+        const item = document.createElement('li');
+        item.textContent = m;
+        return item;
+      }),
+    );
+    notes.hidden = messages.length === 0;
+    result.hidden = false;
+  }
+
+  function schedule(): void {
+    clearTimeout(pending);
+    pending = setTimeout(render, DIFF_DELAY_MS);
+  }
+
+  /** 待っている比べ直しがあれば、すぐに済ませる。コピーや保存が、最新の入力に合うように。 */
+  function flush(): DiffResult | null {
+    if (pending !== undefined) render();
+    return current;
+  }
+
+  function unified(diff: DiffResult): string {
+    return formatUnified(diff.lines, names.before || '変更前', names.after || '変更後', CONTEXT);
+  }
+
+  async function copy(): Promise<void> {
+    const diff = flush();
+    if (!diff) return;
+    if (diff.same) {
+      done.textContent = '違いが無いため、コピーするものがありません。';
+      return;
+    }
+    try {
+      await copyText(unified(diff));
+      done.textContent = '差分をコピーしました。';
+    } catch (error) {
+      console.error(error);
+      done.textContent = 'コピーできませんでした。ブラウザでクリップボードへの書き込みを許可してから、もう一度押してください。';
+    }
+  }
+
+  function save(): void {
+    const diff = flush();
+    if (!diff) return;
+    if (diff.same) {
+      done.textContent = '違いが無いため、保存するものがありません。';
+      return;
+    }
+    const base = names.after.replace(/\.[^.]*$/, '') || 'changes';
+    const name = `${base}.diff`;
+    saveFile(name, unified(diff), 'text/x-diff');
+    done.textContent = `${name} として保存しました。`;
+  }
+
+  function wireSide(side: 'before' | 'after', area: HTMLTextAreaElement): void {
+    const errorBox = el<HTMLParagraphElement>(`${side}-error`);
+    const nameNote = el<HTMLParagraphElement>(`${side}-name`);
+    const showError = (message: string): void => {
+      errorBox.textContent = message;
+      errorBox.hidden = false;
+    };
+    wireFileDrop({
+      id: `${side}-drop`,
+      maxBytes: MAX_BYTES,
+      onError: showError,
+      onFile: async (file) => {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const encoding = detectEncoding(bytes);
+        if (!encoding) {
+          showError(`${file.name} は文字として読めませんでした。テキストのファイルを選んでください。`);
+          return;
+        }
+        errorBox.hidden = true;
+        const text = decodeText(bytes, encoding);
+        area.value = text;
+        loadedText[side] = text;
+        names[side] = file.name;
+        nameNote.textContent = `${file.name}（${formatSize(file.size)}）を読み込みました。`;
+        render();
+      },
+    });
+    area.addEventListener('input', () => {
+      if (loadedText[side] !== null) {
+        loadedText[side] = null;
+        nameNote.textContent = '';
+      }
+      schedule();
+    });
+  }
+
+  function applyPreset(): void {
+    const preset = el('diff-preset').dataset;
+    if (preset.view) viewSelect.value = preset.view;
+    if (preset.whitespace) whitespaceSelect.value = preset.whitespace;
+    ignoreNewline.checked = preset.ignoreNewline === 'true';
+    ignoreCase.checked = preset.ignoreCase === 'true';
+  }
+
+  applyPreset();
+  wireSide('before', beforeArea);
+  wireSide('after', afterArea);
+  for (const control of [viewSelect, whitespaceSelect, ignoreNewline, ignoreCase]) {
+    control.addEventListener('change', render);
+  }
+  el('copy').addEventListener('click', () => void copy());
+  el('save').addEventListener('click', save);
+  // ブラウザが前回の入力を戻したときに、結果を出す。
+  render();
+</script>

@@ -61,4 +61,36 @@ export const CUSTOM_TOOLS: readonly ToolMeta[] = [
     category: 'file',
     entries: [],
   },
+  {
+    slug: 'text-diff',
+    name: '差分の比較',
+    summary: '2 つの文章を行ごとに比べ、変わった行の中の違う文字まで示します。差分は unified 形式でコピー・保存できます。',
+    category: 'text',
+    entries: [
+      {
+        slug: 'config-files',
+        title: '2 つの設定ファイルの違いを見る',
+        summary: '変更前と変更後の設定ファイルを横に並べて、変わった行と文字を示します。',
+        preset: { view: 'side' },
+      },
+      {
+        slug: 'ignore-whitespace',
+        title: '空白や字下げの違いを無視して比べる',
+        summary: '空白と字下げの違いを無視して、中身が変わった行だけを示します。',
+        preset: { view: 'side', whitespace: 'all' },
+      },
+      {
+        slug: 'ignore-newline',
+        title: '改行コード（CRLF と LF）の違いを無視して比べる',
+        summary: 'Windows と Linux で改行コードが違うファイルを、改行コードの違いを無視して比べます。',
+        preset: { view: 'side', ignoreNewline: true },
+      },
+      {
+        slug: 'unified',
+        title: 'unified 形式の差分（パッチ）を作る',
+        summary: '2 つの文章の差分を、git diff と同じ unified 形式で 1 列に並べます。そのままコピーや保存ができます。',
+        preset: { view: 'unified' },
+      },
+    ],
+  },
 ];
