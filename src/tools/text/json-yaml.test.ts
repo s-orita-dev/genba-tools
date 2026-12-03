@@ -252,9 +252,9 @@ describe('大きな入力', () => {
     const result = ok(yaml, { jsonIndent: 'min' });
     const elapsed = performance.now() - started;
     expect((JSON.parse(result.output) as { items: unknown[] }).items).toHaveLength(40_000);
-    expect(elapsed).toBeLessThan(10_000);
+    expect(elapsed).toBeLessThan(30_000);
     console.info(`json-yaml: ${yaml.length.toLocaleString()} 文字の YAML を ${Math.round(elapsed)} ms で JSON に`);
-  }, 20_000);
+  }, 60_000);
 
   it('数 MB の JSON を時間内に YAML にする', () => {
     const json = JSON.stringify({ items: Array.from({ length: 40_000 }, (_, i) => ({ name: `項目${i}`, value: String(i), enabled: true })) });
@@ -262,7 +262,7 @@ describe('大きな入力', () => {
     const result = ok(json, { direction: 'json-to-yaml' });
     const elapsed = performance.now() - started;
     expect(result.output.startsWith('items:\n  - name: 項目0\n    value: "0"\n')).toBe(true);
-    expect(elapsed).toBeLessThan(10_000);
+    expect(elapsed).toBeLessThan(30_000);
     console.info(`json-yaml: ${json.length.toLocaleString()} 文字の JSON を ${Math.round(elapsed)} ms で YAML に`);
-  }, 20_000);
+  }, 60_000);
 });

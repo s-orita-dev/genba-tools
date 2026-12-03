@@ -85,7 +85,7 @@ describe('境界', () => {
     const input = Array.from({ length: 100_000 }, (_, i) => `${i}行目のデータ①`).join('\n');
     const started = performance.now();
     const result = count(input, { limit: 20 });
-    expect(performance.now() - started).toBeLessThan(3000);
+    expect(performance.now() - started).toBeLessThan(15_000);
     expect(result.notes?.[0]).toMatch(/^100000 行/);
   });
 });

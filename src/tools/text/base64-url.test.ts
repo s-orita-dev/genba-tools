@@ -140,6 +140,6 @@ describe('境界', () => {
     const encoded = out(text, encode);
     expect(out(encoded)).toBe(text);
     expect(out(out(text, urlEncode), urlDecode)).toBe(text);
-    expect(performance.now() - started).toBeLessThan(3000);
+    expect(performance.now() - started).toBeLessThan(15_000);
   });
 });

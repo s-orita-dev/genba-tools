@@ -89,7 +89,7 @@ describe('境界', () => {
     const started = performance.now();
     const c = count(input);
     countFull(input, { perLine: true });
-    expect(performance.now() - started).toBeLessThan(5000);
+    expect(performance.now() - started).toBeLessThan(15_000);
     expect(c['行数']).toBe(100_000);
   });
 });

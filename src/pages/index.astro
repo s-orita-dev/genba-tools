@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import { sitePath } from '../lib/paths';
 import { TOOLS } from '../tools/registry';
 import { CATEGORIES, type CategoryId } from '../tools/types';
 
@@ -47,7 +48,7 @@ const groups = (Object.keys(CATEGORIES) as CategoryId[])
               <tr data-search={[tool.name, tool.summary, ...tool.entries.map((e) => e.title)].join(' ').toLowerCase()}>
                 <td class="col-no">{no}</td>
                 <td class="col-name">
-                  <a href={`/tools/${tool.slug}/`}>{tool.name}</a>
+                  <a href={sitePath(`/tools/${tool.slug}/`)}>{tool.name}</a>
                 </td>
                 <td>
                   {tool.summary}
@@ -55,7 +56,7 @@ const groups = (Object.keys(CATEGORIES) as CategoryId[])
                     <ul class="entry-links">
                       {tool.entries.map((entry) => (
                         <li>
-                          <a href={`/tools/${tool.slug}/${entry.slug}/`}>{entry.title}</a>
+                          <a href={sitePath(`/tools/${tool.slug}/${entry.slug}/`)}>{entry.title}</a>
                         </li>
                       ))}
                     </ul>

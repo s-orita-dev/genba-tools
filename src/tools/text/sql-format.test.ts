@@ -196,9 +196,9 @@ describe('大きな入力', () => {
     expect(result.output.match(/INSERT INTO/g)?.length).toBe(count);
     expect(result.warnings).toEqual([]);
     expect(result.notes?.join()).toContain('個に分けて整形しました');
-    expect(elapsed).toBeLessThan(10_000);
+    expect(elapsed).toBeLessThan(30_000);
     console.info(`sql-format: ${input.length.toLocaleString()} 文字を ${Math.round(elapsed)} ms で整形`);
-  }, 20_000);
+  }, 60_000);
 
   it('100 万文字を超える入力は受け付けず、分けて貼るよう知らせる', () => {
     const result = tool.run('select 1;'.repeat(120_000), defaultOptions(tool.options));

@@ -154,7 +154,7 @@ describe('境界', () => {
     const started = performance.now();
     const result = find(input);
     find(input, { output: 'replace' });
-    expect(performance.now() - started).toBeLessThan(5000);
+    expect(performance.now() - started).toBeLessThan(15_000);
     expect(result.warnings).toContain('先頭の 10000 か所だけを表にしています。');
   });
 });

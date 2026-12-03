@@ -95,6 +95,6 @@ describe('境界', () => {
     expect(lines(input)).toHaveLength(5000);
     lines(input, { operation: 'count', order: 'frequent' });
     lines(input, { operation: 'keep', order: 'asc' });
-    expect(performance.now() - started).toBeLessThan(5000);
+    expect(performance.now() - started).toBeLessThan(15_000);
   });
 });

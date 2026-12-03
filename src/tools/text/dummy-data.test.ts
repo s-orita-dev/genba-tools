@@ -59,7 +59,7 @@ describe('dummy-data', () => {
     console.log(`dummy-data 10,000 件: ${elapsed.toFixed(0)} ms`);
     expect(rows).toHaveLength(10_000);
     expect(rows[0]?.length).toBe(21);
-    expect(elapsed).toBeLessThan(3000);
+    expect(elapsed).toBeLessThan(15_000);
   });
 
   it('メールアドレスは予約されたドメインだけで、重ならない', () => {

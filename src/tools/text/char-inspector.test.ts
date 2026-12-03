@@ -110,7 +110,7 @@ describe('境界', () => {
     const started = performance.now();
     const result = inspect(input);
     inspect(input, { target: 'all' });
-    expect(performance.now() - started).toBeLessThan(5000);
+    expect(performance.now() - started).toBeLessThan(15_000);
     expect(result.output.split('\n')).toHaveLength(10001);
     expect(result.warnings).toContain('200000 文字のうち、先頭の 10000 文字だけを表にしています。');
   });

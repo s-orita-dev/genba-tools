@@ -1,6 +1,7 @@
 ---
 // ツールのページと、用途別の入口ページの共通の中身。
 import Base from '../layouts/Base.astro';
+import { sitePath } from '../lib/paths';
 import BusinessDaysTool from '../tools/custom/BusinessDaysTool.astro';
 import CsvViewerTool from '../tools/custom/CsvViewerTool.astro';
 import EncodingTool from '../tools/custom/EncodingTool.astro';
@@ -58,7 +59,7 @@ const others = tool.entries.filter((e) => e !== entry);
   {
     entry && (
       <p class="field-note">
-        「<a href={`/tools/${tool.slug}/`}>{tool.name}</a>」を、この用途の設定で開いています。
+        「<a href={sitePath(`/tools/${tool.slug}/`)}>{tool.name}</a>」を、この用途の設定で開いています。
       </p>
     )
   }
@@ -72,7 +73,7 @@ const others = tool.entries.filter((e) => e !== entry);
         <ul class="entries">
           {others.map((e) => (
             <li>
-              <a href={`/tools/${tool.slug}/${e.slug}/`}>{e.title}</a>
+              <a href={sitePath(`/tools/${tool.slug}/${e.slug}/`)}>{e.title}</a>
             </li>
           ))}
         </ul>

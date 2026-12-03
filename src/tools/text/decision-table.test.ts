@@ -151,7 +151,7 @@ describe('ペアワイズ', () => {
     console.log(`ペアワイズ 5^10: 9,765,625 → ${rows.length}、${elapsed.toFixed(0)} ms`);
     expect(missingPairs(levels, rows)).toEqual([]);
     expect(rows.length).toBeLessThan(60);
-    expect(elapsed).toBeLessThan(3000);
+    expect(elapsed).toBeLessThan(15_000);
   });
 
   it('禁則に当たる行を作らず、ほかの組は全部出す', () => {

@@ -45,3 +45,21 @@ flowchart LR
 ```
 
 ツールの足し方は [docs/design.md](docs/design.md) の「ツールの 2 つの形」にあります。
+
+## 公開
+
+GitHub Pages に公開します。main にプッシュすると、`.github/workflows/deploy.yml` がテスト・型チェック・ビルドを実行し、通ったときだけ公開します。
+
+- 前提: GitHub のリポジトリの Settings → Pages で、Source が「GitHub Actions」になっていること。
+- 公開先の URL とサブフォルダ（`/genba-tools`）は、ワークフローが環境変数 `SITE_URL` と `BASE_PATH` でビルドに渡します。手元では指定しないので、ルート（`/`）で動きます。
+- サイト内のリンクは `src/lib/paths.ts` の `sitePath()` で作ります。`/` で始まる道を直接書くと、サブフォルダで公開したときに切れます。
+
+サブフォルダ付きのビルドを手元で確かめるとき:
+
+```powershell
+$env:SITE_URL = 'https://example.github.io'; $env:BASE_PATH = '/genba-tools'; npm run build; npx astro preview
+```
+
+期待される結果: `http://localhost:4321/genba-tools/` でサイトが開き、リンクがすべて `/genba-tools/` で始まります。
+
+ロールバック: 問題のあるコミットを `git revert` して main にプッシュすると、前の内容で公開し直されます。

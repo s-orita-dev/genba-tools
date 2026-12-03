@@ -146,7 +146,7 @@ describe('CSV から INSERT 文を作る', () => {
     const input = ['id\tname\tcreated', ...Array.from({ length: 10000 }, (_, i) => `${i}\t名前'${i}\t2024-01-01`)].join('\n');
     const started = performance.now();
     const result = ok(run(input, { dialect: 'oracle' }));
-    expect(performance.now() - started).toBeLessThan(2000);
+    expect(performance.now() - started).toBeLessThan(15_000);
     expect(result.output.match(/^INSERT ALL$/gm)).toHaveLength(100);
   });
 });

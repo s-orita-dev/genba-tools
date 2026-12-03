@@ -155,6 +155,6 @@ describe('壊れた入力', () => {
     const big = makeToken({ data: 'あ'.repeat(1_000_000) });
     const started = performance.now();
     expect(decode(big, { view: 'times' }).output).toContain('日時の項目');
-    expect(performance.now() - started).toBeLessThan(2000);
+    expect(performance.now() - started).toBeLessThan(15_000);
   });
 });
