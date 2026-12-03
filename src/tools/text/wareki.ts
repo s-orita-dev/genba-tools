@@ -121,18 +121,6 @@ export const tool: TextTool = {
   run,
   entries: [
     {
-      slug: 'to-seireki',
-      title: '令和・平成・昭和を西暦に変換',
-      summary: '和暦の日付や年を西暦にします。R6.4.1 や H31.4.30 のような略した形も読めます。',
-      preset: { seirekiFormat: 'slash', showInput: false },
-    },
-    {
-      slug: 'to-wareki',
-      title: '西暦を和暦に変換',
-      summary: '西暦の日付を「令和6年4月1日」の形にします。改元の日をまたぐ日付も、その日の元号で出します。',
-      preset: { warekiFormat: 'kanji', gannen: true, showInput: false },
-    },
-    {
       slug: 'showa-birthday',
       title: '昭和・平成の生年月日を西暦に変換',
       summary: '生年月日の一覧を西暦の 8 桁（19650401）にし、元の値と並べて出します。名簿を Excel で取り込むときに使います。',

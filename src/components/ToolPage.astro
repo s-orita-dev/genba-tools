@@ -15,7 +15,9 @@ import TextDiffTool from '../tools/custom/TextDiffTool.astro';
 import ZenginTool from '../tools/custom/ZenginTool.astro';
 import { getTextTool, getTool } from '../tools/registry';
 import { CATEGORIES } from '../tools/types';
+import { getGuide } from '../guides/registry';
 import TextToolPage from './TextToolPage.astro';
+import ToolGuide from './ToolGuide.astro';
 
 interface Props {
   slug: string;
@@ -48,6 +50,7 @@ if (!textTool && !Custom) throw new Error(`${slug} の画面の部品が ToolPag
 
 const preset = entry?.preset ?? {};
 const others = tool.entries.filter((e) => e !== entry);
+const guide = getGuide(slug);
 ---
 
 <Base
@@ -65,6 +68,8 @@ const others = tool.entries.filter((e) => e !== entry);
   }
 
   {textTool ? <TextToolPage tool={textTool} preset={preset} /> : Custom && <Custom preset={preset} />}
+
+  {guide && <ToolGuide slug={slug} guide={guide} textTool={textTool} entrySlug={entry?.slug} preset={preset} />}
 
   {
     others.length > 0 && (

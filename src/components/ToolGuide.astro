@@ -1,0 +1,192 @@
+---
+// ツールのページの下に出す説明文。入口ページでは、その用途の説明を先に出す。
+import { exampleOutput } from '../guides/example';
+import type { Guide } from '../guides/types';
+import type { OptionValues, TextTool } from '../tools/types';
+
+interface Props {
+  slug: string;
+  guide: Guide;
+  /** 文字ツールのときだけ渡す。入力例の結果を計算するのに使う。 */
+  textTool?: TextTool;
+  /** 入口ページのときだけ渡す。 */
+  entrySlug?: string;
+  preset?: OptionValues;
+}
+
+const { slug, guide, textTool, entrySlug, preset = {} } = Astro.props;
+const entryGuide = entrySlug ? guide.entries[entrySlug] : undefined;
+if (entrySlug && !entryGuide) throw new Error(`${slug} の説明文に、入口 ${entrySlug} の分がありません`);
+
+const entryExample = entryGuide && {
+  ...entryGuide.example,
+  ...exampleOutput(slug, entryGuide.example, textTool, preset),
+};
+const examples = guide.examples.map((e) => ({ ...e, ...exampleOutput(slug, e, textTool) }));
+---
+
+{
+  entryGuide && entryExample && (
+    <>
+      <h2>この用途について</h2>
+      <p>{entryGuide.scene}</p>
+      <div class="example">
+        <p class="example-title">{entryExample.title}</p>
+        <div class="example-pair">
+          <div>
+            <p class="example-label">入力</p>
+            <pre class="preview">{entryExample.input}</pre>
+          </div>
+          <div>
+            <p class="example-label">結果</p>
+            <pre class="preview">{entryExample.output}</pre>
+          </div>
+        </div>
+        {entryExample.warnings.length > 0 && (
+          <ul class="example-warnings">
+            {entryExample.warnings.map((w) => (
+              <li>{w}</li>
+            ))}
+          </ul>
+        )}
+        {entryExample.note && <p class="field-note">{entryExample.note}</p>}
+      </div>
+      <ul class="guide-list">
+        {entryGuide.points.map((p) => (
+          <li>{p}</li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
+<h2>使いどころ</h2>
+<ul class="guide-list">
+  {guide.scenes.map((s) => <li>{s}</li>)}
+</ul>
+
+<h2>使い方</h2>
+<ol class="guide-list">
+  {guide.steps.map((s) => <li>{s}</li>)}
+</ol>
+
+<h2>入力例と結果</h2>
+{
+  examples.map((e) => (
+    <div class="example">
+      <p class="example-title">{e.title}</p>
+      <div class="example-pair">
+        <div>
+          <p class="example-label">入力</p>
+          <pre class="preview">{e.input}</pre>
+        </div>
+        <div>
+          <p class="example-label">結果</p>
+          <pre class="preview">{e.output}</pre>
+        </div>
+      </div>
+      {e.warnings.length > 0 && (
+        <ul class="example-warnings">
+          {e.warnings.map((w) => (
+            <li>{w}</li>
+          ))}
+        </ul>
+      )}
+      {e.note && <p class="field-note">{e.note}</p>}
+    </div>
+  ))
+}
+
+<h2>仕様</h2>
+<table class="sheet-table spec-table">
+  <thead>
+    <tr>
+      <th scope="col">項目</th>
+      <th scope="col">内容</th>
+    </tr>
+  </thead>
+  <tbody>
+    {
+      guide.specs.map((s) => (
+        <tr>
+          <th scope="row">{s.item}</th>
+          <td>{s.detail}</td>
+        </tr>
+      ))
+    }
+  </tbody>
+</table>
+
+<h2>注意点</h2>
+<ul class="guide-list">
+  {guide.cautions.map((c) => <li>{c}</li>)}
+</ul>
+
+<style>
+  .guide-list {
+    margin: 0;
+    padding-left: 1.4rem;
+    max-width: 44rem;
+  }
+
+  .guide-list li + li {
+    margin-top: 0.3rem;
+  }
+
+  .example + .example {
+    margin-top: 1rem;
+  }
+
+  .example-title {
+    margin: 0 0 0.3rem;
+    font-weight: 700;
+  }
+
+  .example-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .example-label {
+    margin: 0;
+    font-size: 0.85rem;
+  }
+
+  .example-pair .preview {
+    margin: 0;
+    max-height: 16rem;
+  }
+
+  .example-warnings {
+    margin: 0.3rem 0 0;
+    padding-left: 1.4rem;
+    font-size: 0.9rem;
+  }
+
+  .spec-table {
+    width: 100%;
+    max-width: 48rem;
+  }
+
+  .spec-table tbody th {
+    width: 11rem;
+    text-align: left;
+    vertical-align: top;
+    font-weight: 400;
+  }
+
+  .spec-table td {
+    vertical-align: top;
+  }
+
+  @media (max-width: 40rem) {
+    .example-pair {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .spec-table tbody th {
+      width: 7rem;
+    }
+  }
+</style>
