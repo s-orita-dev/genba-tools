@@ -72,6 +72,7 @@ const others = tool.options.filter((o) => o.kind !== 'checkbox');
     <h2>{tool.output.label}</h2>
     <div class="message" id="tt-notes" role="status" hidden><ul></ul></div>
     <pre class="preview" id="tt-output" tabindex="0" aria-label={tool.output.label}></pre>
+    <div id="tt-tables" hidden></div>
     <p class="field-note" id="tt-truncated" hidden></p>
     <div class="actions">
       <button type="button" class="primary" id="tt-copy">結果をコピー</button>

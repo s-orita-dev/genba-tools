@@ -471,4 +471,62 @@ const fullTitle = title === SITE_NAME ? SITE_NAME : `${title} | ${SITE_NAME}`;
     font-weight: 400;
     white-space: nowrap;
   }
+
+  /* 結果の表。枠の中で縦と横にスクロールし、見出しの行は上に残す。 */
+  .table-title {
+    margin: 1rem 0 0.25rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+
+  .table-title + .table-scroll {
+    margin-top: 0;
+  }
+
+  .table-scroll {
+    margin-top: 1rem;
+    max-height: 16rem;
+    overflow: auto;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+  }
+
+  /*
+   * 見出しを固定すると、border-collapse の罫線はスクロールで消える。
+   * そこでセルを離して並べ、罫線は各セルの右と下にだけ引く。外枠は .table-scroll が引く。
+   */
+  .table-scroll .sheet-table {
+    width: max-content;
+    min-width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  .table-scroll .sheet-table th,
+  .table-scroll .sheet-table td {
+    padding: 0.25rem 0.625rem;
+    border-width: 0 1px 1px 0;
+  }
+
+  .table-scroll .sheet-table tr > :last-child {
+    border-right-width: 0;
+  }
+
+  .table-scroll .sheet-table tbody tr:last-child td {
+    border-bottom-width: 0;
+  }
+
+  .table-scroll .sheet-table th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+
+  /* 値は文字として扱う。数字も右に寄せず、空白はそのまま見せる。 */
+  .table-scroll .sheet-table td {
+    font-family: 'BIZ UDGothic', 'MS Gothic', Menlo, monospace;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    white-space: pre;
+  }
 </style>

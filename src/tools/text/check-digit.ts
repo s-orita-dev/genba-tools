@@ -1,4 +1,4 @@
-import { optString, type OptionValues, type TextResult, type TextTool } from '../types';
+import { optString, tableResult, type OptionValues, type TextResult, type TextTool } from '../types';
 
 // 検査数字（チェックディジット）の方式。方式ごとの違いは、この表の 1 行にまとめる。
 
@@ -92,7 +92,7 @@ function run(input: string, options: OptionValues): TextResult {
   const method: Method = METHODS[optString(options, 'method') as MethodId];
   const mode = optString(options, 'mode');
   const header = mode === 'append' ? ['元の番号', '検査数字', '検査数字を付けた番号'] : ['番号', '結果', '正しい検査数字'];
-  const rows = [header.join('\t')];
+  const rows: string[][] = [];
   const notes: string[] = [];
   let invalid = 0;
   let checked = 0;
@@ -111,22 +111,22 @@ function run(input: string, options: OptionValues): TextResult {
       : { ok: false, message: `「${text}」に数字でない文字があります。数字だけで入れてください（ハイフンと空白は読み飛ばします）。` };
     if (!row.ok) {
       notes.push(`${i + 1} 行目: ${row.message}`);
-      rows.push(`${text}\t（確かめられません）`);
+      rows.push([text, '（確かめられません）']);
       return;
     }
     if (row.valid !== undefined) {
       checked++;
       if (!row.valid) invalid++;
     }
-    rows.push([text, ...row.cells].join('\t'));
+    rows.push([text, ...row.cells]);
   });
 
-  if (rows.length === 1) return { ok: true, output: '', notes };
+  if (rows.length === 0) return { ok: true, output: '', notes };
   if (mode !== 'append' && checked > 0) {
     notes.unshift(invalid === 0 ? `${checked} 件すべて、検査数字が正しい番号です。` : `${checked} 件のうち ${invalid} 件は、検査数字が合いません。`);
   }
   if (mode === 'append') notes.push('検査数字が合っていても、その番号が実在するとは限りません。また、実在する番号と重なることもあります。');
-  return { ok: true, output: rows.join('\n'), notes };
+  return tableResult([{ columns: header, rows }], { notes });
 }
 
 export const tool: TextTool = {

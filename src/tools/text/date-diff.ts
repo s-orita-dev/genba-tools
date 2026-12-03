@@ -1,4 +1,4 @@
-import { optBoolean, optNumber, optString, type OptionValues, type TextResult, type TextTool } from '../types';
+import { optBoolean, optNumber, optString, tableResult, type OptionValues, type TextResult, type TextTool } from '../types';
 import { civilFromDays, daysFromCivil, daysInMonth, formatSeireki, isValidYmd, parseDate, weekdayOf, type Ymd } from './wareki';
 
 // 月を足した先に同じ日が無いとき（1/31 の 1 か月後など）は、その月の末日にする。Excel の EDATE と同じ。
@@ -112,21 +112,21 @@ function run(input: string, options: OptionValues): TextResult {
   const label = amount >= 0 ? `${amount}${UNIT_LABEL[unit]}後` : `${-amount}${UNIT_LABEL[unit]}前`;
   const header =
     mode === 'add' ? ['元の日付', label] : ['開始日', inclusive ? '終了日（含む）' : '終了日', '日数', '週と日', '月と日', '年と月と日'];
-  const rows: string[] = [header.join('\t')];
+  const rows: string[][] = [];
   const notes: string[] = [];
   input.split(/\r?\n/).forEach((line, i) => {
     if (line.trim() === '') return;
     const result = mode === 'add' ? addLine(line, amount, unit) : diffLine(line, inclusive);
     if (result.ok) {
-      rows.push(result.cells.join('\t'));
+      rows.push(result.cells);
       if (result.note) notes.push(`${i + 1} 行目: ${result.note}`);
     } else {
-      rows.push(`${line.trim()}\t（読めません）`);
+      rows.push([line.trim(), '（読めません）']);
       notes.push(`${i + 1} 行目: ${result.message}`);
     }
   });
-  if (rows.length === 1) return { ok: true, output: '', notes };
-  return { ok: true, output: rows.join('\n'), notes };
+  if (rows.length === 0) return { ok: true, output: '', notes };
+  return tableResult([{ columns: header, rows }], { notes });
 }
 
 export const tool: TextTool = {

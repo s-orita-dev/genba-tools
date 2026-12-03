@@ -1,4 +1,4 @@
-import { optBoolean, optString, type OptionValues, type TextResult, type TextTool } from '../types';
+import { optBoolean, optString, tableResult, type OptionValues, type TextResult, type TextTool } from '../types';
 
 // ---- 暦の計算 ----
 // 日付は年月日の整数だけで計算し、Date を使わない。実行する端末のタイムゾーンに左右されないようにするため。
@@ -260,8 +260,9 @@ function run(input: string, options: OptionValues): TextResult {
   const showInput = optBoolean(options, 'showInput');
   const notes: string[] = [];
   // 結果は入力と同じ行に出す。Excel の列に貼り戻したときに、行がずれないようにするため。
-  const lines = input.split(/\r?\n/).map((line, i) => {
-    if (line.trim() === '') return '';
+  const rows = input.split(/\r?\n/).map((line, i): string[] => {
+    // 空の行は空のまま残す。元の値と並べるときも、タブを入れない空の行にする。
+    if (line.trim() === '') return [];
     const result = convertLine(line, settings);
     let output = '';
     if (result.ok) {
@@ -272,9 +273,11 @@ function run(input: string, options: OptionValues): TextResult {
       output = '（読めません）';
       notes.push(`${i + 1} 行目: ${result.message}`);
     }
-    return showInput ? `${line.trim()}\t${output}` : output;
+    return showInput ? [line.trim(), output] : [output];
   });
-  return { ok: true, output: lines.join('\n'), notes };
+  if (!showInput) return { ok: true, output: rows.map((row) => row[0] ?? '').join('\n'), notes };
+  // 見出しの行は付けない。Excel の列に貼り戻したとき、入力と同じ行に結果が来るようにする。
+  return tableResult([{ columns: ['元の値', '変換した結果'], rows, columnsInOutput: false }], { notes });
 }
 
 export const tool: TextTool = {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TEXT_TOOLS, TOOLS } from './registry';
-import { CATEGORIES, defaultOptions } from './types';
+import { CATEGORIES, defaultOptions, tablesToTsv } from './types';
 
 describe('ツールの登録簿', () => {
   it('slug が重複していない', () => {
@@ -40,6 +40,15 @@ describe.each(TEXT_TOOLS.map((t) => [t.slug, t] as const))('文字ツール %s',
         expect(defaults, `${entry.slug} の ${id}`).toHaveProperty(id);
         expect(typeof value, `${entry.slug} の ${id}`).toBe(typeof defaults[id]);
       }
+    }
+  });
+
+  it('表の結果では、コピーする文字が表から作った文字と同じ', () => {
+    // 入力の例（placeholder）を入れて、どの入口ページの設定でも確かめる。
+    const input = tool.input?.placeholder ?? '';
+    for (const preset of [{}, ...tool.entries.map((e) => e.preset)]) {
+      const result = tool.run(input, { ...defaults, ...preset });
+      if (result.ok && result.tables) expect(result.output).toBe(tablesToTsv(result.tables));
     }
   });
 

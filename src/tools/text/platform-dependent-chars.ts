@@ -1,4 +1,4 @@
-import { optBoolean, optString, type OptionValues, type TextResult, type TextTool } from '../types';
+import { optBoolean, optString, tableResult, type OptionValues, type TextResult, type TextTool } from '../types';
 import { codePointLabel, sjisOf, splitLines } from './sjis-byte-count';
 
 type Kind = 'nec' | 'ibm' | 'wave' | 'missing' | 'hankaku';
@@ -103,7 +103,7 @@ function run(input: string, options: OptionValues): TextResult {
   const finder: Finder = { kinds, swapped, accepted };
   const replace = optString(options, 'output') === 'replace';
 
-  const rows = ['行\t列\t文字\tコードポイント\t種類\t置き換えの候補'];
+  const rows: string[][] = [];
   const replaced: string[] = [];
   const counts = new Map<Kind, number>();
   let found = 0;
@@ -128,8 +128,8 @@ function run(input: string, options: OptionValues): TextResult {
         const composed = mark ? `${out.at(-1) ?? ''}${mark}`.normalize('NFC') : '';
         if (composed.length === 1) out[out.length - 1] = composed;
         else out.push(hit.candidate || char);
-      } else if (rows.length <= MAX_ROWS) {
-        rows.push(`${index + 1}\t${column}\t${char}\t${codePointLabel(char)}\t${KIND_LABEL[hit.kind]}\t${hit.candidate}`);
+      } else if (rows.length < MAX_ROWS) {
+        rows.push([String(index + 1), String(column), char, codePointLabel(char), KIND_LABEL[hit.kind], hit.candidate]);
       }
     }
     if (replace) replaced.push(out.join(''));
@@ -149,7 +149,8 @@ function run(input: string, options: OptionValues): TextResult {
         : `置き換えの候補が無いものが ${unresolved} か所あります。別の書き方に直してください。`,
     );
   }
-  return { ok: true, output: replace ? replaced.join('\n') : rows.join('\n'), notes };
+  if (replace) return { ok: true, output: replaced.join('\n'), notes };
+  return tableResult([{ columns: ['行', '列', '文字', 'コードポイント', '種類', '置き換えの候補'], rows }], { notes });
 }
 
 export const tool: TextTool = {

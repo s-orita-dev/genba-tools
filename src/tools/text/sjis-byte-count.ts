@@ -1,5 +1,5 @@
 import Encoding from 'encoding-japanese';
-import { optBoolean, optNumber, type OptionValues, type TextResult, type TextTool } from '../types';
+import { optBoolean, optNumber, tableResult, type OptionValues, type TextResult, type TextTool } from '../types';
 
 /**
  * 1 文字を Shift_JIS（CP932）にしたときの姿。
@@ -75,7 +75,7 @@ function run(input: string, options: OptionValues): TextResult {
   const missing = new Map<string, number[]>();
   const altered = new Map<string, SjisChar>();
   const over: number[] = [];
-  const rows = ['行\tバイト数\t上限との差\t内容'];
+  const rows: string[][] = [];
   let total = 0;
 
   lines.forEach((line, index) => {
@@ -95,7 +95,7 @@ function run(input: string, options: OptionValues): TextResult {
     total += bytes;
     const isOver = limit > 0 && bytes > limit;
     if (isOver) over.push(lineNo);
-    if (!onlyOver || isOver) rows.push(`${lineNo}\t${bytes}\t${limit > 0 ? bytes - limit : ''}\t${line}`);
+    if (!onlyOver || isOver) rows.push([String(lineNo), String(bytes), limit > 0 ? String(bytes - limit) : '', line]);
   });
 
   // 改行は、貼り付けた文章のとおりの長さで数える（CRLF は 2 バイト、LF と CR は 1 バイト）。
@@ -118,7 +118,7 @@ function run(input: string, options: OptionValues): TextResult {
     const chars = [...altered].map(([char, sjis]) => `${char}（${codePointLabel(char)}）→ ${sjis.becomes}（${codePointLabel(sjis.becomes)}）`);
     notes.push(`Shift_JIS にすると別の文字に置き換わるものがあります: ${chars.join('、')}`);
   }
-  return { ok: true, output: rows.join('\n'), notes };
+  return tableResult([{ columns: ['行', 'バイト数', '上限との差', '内容'], rows }], { notes });
 }
 
 export const tool: TextTool = {

@@ -1,4 +1,4 @@
-import { optString, type OptionValues, type TextResult, type TextTool } from '../types';
+import { optString, tableResult, type OptionValues, type TextResult, type TextTool } from '../types';
 import { codePointLabel, sjisOf, splitLines } from './sjis-byte-count';
 
 // よく問題になる文字には名前を付ける。名前は、見つけた人が検索に使える呼び方にする。
@@ -101,7 +101,7 @@ function run(input: string, options: OptionValues): TextResult {
   const wanted = (kind: Kind, code: number) =>
     target === 'all' || (target === 'invisible' ? INVISIBLE.has(kind) && code !== 0x09 : SPACES.has(kind) || code === 0x09);
 
-  const rows = ['行\t列\t文字\tコードポイント\tUTF-8\tUTF-16\tShift_JIS\t種類\t名前'];
+  const rows: string[][] = [];
   const counts = new Map<string, number>();
   let total = 0;
   let found = 0;
@@ -120,12 +120,10 @@ function run(input: string, options: OptionValues): TextResult {
         const key = name || KIND_LABEL[kind];
         counts.set(key, (counts.get(key) ?? 0) + 1);
       }
-      if (rows.length > MAX_ROWS) continue;
+      if (rows.length >= MAX_ROWS) continue;
       const utf8 = kind === 'broken' ? '不正' : hex(utf8Bytes(code));
       const utf16 = Array.from({ length: char.length }, (_, i) => char.charCodeAt(i).toString(16).toUpperCase().padStart(4, '0')).join(' ');
-      rows.push(
-        [index + 1, column, shown(char, kind), codePointLabel(char), utf8, utf16, sjisColumn(char, kind), KIND_LABEL[kind], name].join('\t'),
-      );
+      rows.push([String(index + 1), String(column), shown(char, kind), codePointLabel(char), utf8, utf16, sjisColumn(char, kind), KIND_LABEL[kind], name]);
     }
   });
 
@@ -138,7 +136,7 @@ function run(input: string, options: OptionValues): TextResult {
   }
   if (found > MAX_ROWS) notes.push(`${found} 文字のうち、先頭の ${MAX_ROWS} 文字だけを表にしています。`);
   notes.push('列は行の先頭からの文字数です。改行は表に出しません。');
-  return { ok: true, output: rows.join('\n'), notes };
+  return tableResult([{ columns: ['行', '列', '文字', 'コードポイント', 'UTF-8', 'UTF-16', 'Shift_JIS', '種類', '名前'], rows }], { notes });
 }
 
 export const tool: TextTool = {

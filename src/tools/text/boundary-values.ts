@@ -1,4 +1,4 @@
-import { optString, type OptionValues, type TextResult, type TextTool } from '../types';
+import { optString, tableResult, type OptionValues, type TextResult, type TextTable, type TextTool } from '../types';
 import { civilFromDays, daysFromCivil, formatSeireki, isValidYmd, parseDate } from './wareki';
 
 // 境界値は「最小の 1 つ外・最小・最小の 1 つ内・中央・最大の 1 つ内・最大・最大の 1 つ外」の 7 つ。
@@ -59,7 +59,7 @@ function formatScaled(value: bigint, scale: number): string {
   return negative ? `-${text}` : text;
 }
 
-function numberRows(minText: string, maxText: string, stepText: string): Parsed<string[]> {
+function numberRows(minText: string, maxText: string, stepText: string): Parsed<TextTable[]> {
   const scale = Math.max(decimalPlaces(minText), decimalPlaces(maxText), decimalPlaces(stepText));
   const min = toScaled(minText, scale, '最小');
   if (!min.ok) return min;
@@ -71,29 +71,29 @@ function numberRows(minText: string, maxText: string, stepText: string): Parsed<
   if (min.value > max.value) return { ok: false, message: '最小が最大より大きくなっています。入れ替えてください。' };
 
   const fmt = (v: bigint) => formatScaled(v, scale);
-  const rows = [['区分', '値', '期待する結果'].join('\t')];
-  for (const p of boundaryPoints(min.value, max.value, step.value)) rows.push([p.labels.join('・'), fmt(p.value), verdict(p.valid)].join('\t'));
-  rows.push(
-    '',
-    ['同値クラス', '範囲', '期待する結果'].join('\t'),
-    ['最小より小さい', `${fmt(min.value - step.value)} 以下`, '無効'].join('\t'),
-    ['範囲の中', `${fmt(min.value)} 〜 ${fmt(max.value)}`, '有効'].join('\t'),
-    ['最大より大きい', `${fmt(max.value + step.value)} 以上`, '無効'].join('\t'),
-    ['数でない値', 'abc、全角の数字、空欄', '無効（仕様で確かめる）'].join('\t'),
-  );
+  const boundary = boundaryPoints(min.value, max.value, step.value).map((p) => [p.labels.join('・'), fmt(p.value), verdict(p.valid)]);
+  const classes = [
+    ['最小より小さい', `${fmt(min.value - step.value)} 以下`, '無効'],
+    ['範囲の中', `${fmt(min.value)} 〜 ${fmt(max.value)}`, '有効'],
+    ['最大より大きい', `${fmt(max.value + step.value)} 以上`, '無効'],
+    ['数でない値', 'abc、全角の数字、空欄', '無効（仕様で確かめる）'],
+  ];
   // 刻みに乗らない値の例。刻みが最小の単位（1 や 0.01）なら、それより 1 桁細かい値にする。
-  if (step.value > 1n) rows.push(['刻みに合わない値', fmt(min.value + 1n), '無効（仕様で確かめる）'].join('\t'));
-  else if (scale === 0) rows.push(['整数でない値', `${fmt(min.value + step.value)}.5`, '無効（仕様で確かめる）'].join('\t'));
-  else rows.push(['刻みより細かい値', `${fmt(min.value + step.value)}5`, '無効（仕様で確かめる）'].join('\t'));
-  return { ok: true, value: rows };
+  if (step.value > 1n) classes.push(['刻みに合わない値', fmt(min.value + 1n), '無効（仕様で確かめる）']);
+  else if (scale === 0) classes.push(['整数でない値', `${fmt(min.value + step.value)}.5`, '無効（仕様で確かめる）']);
+  else classes.push(['刻みより細かい値', `${fmt(min.value + step.value)}5`, '無効（仕様で確かめる）']);
+  return { ok: true, value: [boundaryTable(['区分', '値', '期待する結果'], boundary), classTable(classes)] };
 }
+
+const boundaryTable = (columns: readonly string[], rows: readonly string[][]): TextTable => ({ title: '境界値', columns, rows });
+const classTable = (rows: readonly string[][]): TextTable => ({ title: '同値クラス', columns: ['同値クラス', '範囲', '期待する結果'], rows });
 
 // ---- 文字数 ----
 
 // 見本の文字列がこの長さを超えるときは、見本を出さない。結果が大きくなりすぎるため。
 const MAX_SAMPLE_LENGTH = 10_000;
 
-function lengthRows(minText: string, maxText: string, sampleChar: string): Parsed<{ rows: string[]; note?: string }> {
+function lengthRows(minText: string, maxText: string, sampleChar: string): Parsed<{ tables: TextTable[]; note?: string }> {
   const min = /^\d+$/.test(minText) ? BigInt(minText) : undefined;
   const max = /^\d+$/.test(maxText) ? BigInt(maxText) : undefined;
   if (min === undefined || max === undefined) return { ok: false, message: '文字数の最小と最大は、0 以上の整数で入れてください。' };
@@ -101,27 +101,26 @@ function lengthRows(minText: string, maxText: string, sampleChar: string): Parse
   if (Array.from(sampleChar).length !== 1) return { ok: false, message: '見本の文字は 1 文字で入れてください。' };
 
   const withSample = max + 1n <= BigInt(MAX_SAMPLE_LENGTH);
-  const rows = [['区分', '文字数', '期待する結果', ...(withSample ? ['入力する値'] : [])].join('\t')];
+  const boundary: string[][] = [];
   for (const p of boundaryPoints(min, max, 1n)) {
     if (p.value < 0n) continue;
     const sample = withSample ? [sampleChar.repeat(Number(p.value))] : [];
-    rows.push([p.labels.join('・'), String(p.value), verdict(p.valid), ...sample].join('\t'));
+    boundary.push([p.labels.join('・'), String(p.value), verdict(p.valid), ...sample]);
   }
-  rows.push(
-    '',
-    ['同値クラス', '範囲', '期待する結果'].join('\t'),
-    ...(min > 0n ? [['最小より短い', `${min - 1n} 文字以下`, '無効'].join('\t')] : []),
-    ['範囲の中', `${min} 〜 ${max} 文字`, '有効'].join('\t'),
-    ['最大より長い', `${max + 1n} 文字以上`, '無効'].join('\t'),
-    ['数え方の分かれる文字', '𠮷、絵文字、結合文字（が）、半角カナ', '仕様で確かめる'].join('\t'),
-  );
+  const classes = [
+    ...(min > 0n ? [['最小より短い', `${min - 1n} 文字以下`, '無効']] : []),
+    ['範囲の中', `${min} 〜 ${max} 文字`, '有効'],
+    ['最大より長い', `${max + 1n} 文字以上`, '無効'],
+    ['数え方の分かれる文字', '𠮷、絵文字、結合文字（が）、半角カナ', '仕様で確かめる'],
+  ];
+  const columns = ['区分', '文字数', '期待する結果', ...(withSample ? ['入力する値'] : [])];
   const note = withSample ? undefined : `最大が ${MAX_SAMPLE_LENGTH.toLocaleString('en-US')} 文字を超えるので、入力する値の見本は省きました。`;
-  return { ok: true, value: { rows, note } };
+  return { ok: true, value: { tables: [boundaryTable(columns, boundary), classTable(classes)], note } };
 }
 
 // ---- 日付 ----
 
-function dateRows(minText: string, maxText: string): Parsed<string[]> {
+function dateRows(minText: string, maxText: string): Parsed<TextTable[]> {
   const min = parseDate(minText);
   if (!min.ok) return { ok: false, message: `最小の日付: ${min.message}` };
   const max = parseDate(maxText);
@@ -130,21 +129,17 @@ function dateRows(minText: string, maxText: string): Parsed<string[]> {
   if (from > to) return { ok: false, message: '最小の日付が最大の日付より後になっています。入れ替えてください。' };
 
   const fmt = (days: bigint) => formatSeireki(civilFromDays(Number(days)));
-  const rows = [['区分', '日付', '期待する結果'].join('\t')];
-  for (const p of boundaryPoints(from, to, 1n)) {
-    if (!isValidYmd(civilFromDays(Number(p.value)))) continue;
-    rows.push([p.labels.join('・'), fmt(p.value), verdict(p.valid)].join('\t'));
-  }
-  rows.push(
-    '',
-    ['同値クラス', '範囲', '期待する結果'].join('\t'),
-    ['最小より前', `${fmt(from - 1n)} 以前`, '無効'].join('\t'),
-    ['範囲の中', `${fmt(from)} 〜 ${fmt(to)}`, '有効'].join('\t'),
-    ['最大より後', `${fmt(to + 1n)} 以降`, '無効'].join('\t'),
-    ['無い日付', '2023/02/29、2024/04/31', '無効'].join('\t'),
-    ['日付でない値', 'abc、空欄', '無効'].join('\t'),
-  );
-  return { ok: true, value: rows };
+  const boundary = boundaryPoints(from, to, 1n)
+    .filter((p) => isValidYmd(civilFromDays(Number(p.value))))
+    .map((p) => [p.labels.join('・'), fmt(p.value), verdict(p.valid)]);
+  const classes = [
+    ['最小より前', `${fmt(from - 1n)} 以前`, '無効'],
+    ['範囲の中', `${fmt(from)} 〜 ${fmt(to)}`, '有効'],
+    ['最大より後', `${fmt(to + 1n)} 以降`, '無効'],
+    ['無い日付', '2023/02/29、2024/04/31', '無効'],
+    ['日付でない値', 'abc、空欄', '無効'],
+  ];
+  return { ok: true, value: [boundaryTable(['区分', '日付', '期待する結果'], boundary), classTable(classes)] };
 }
 
 function run(_input: string, options: OptionValues): TextResult {
@@ -156,11 +151,11 @@ function run(_input: string, options: OptionValues): TextResult {
   if (kind === 'length') {
     const result = lengthRows(minText, maxText, optString(options, 'sampleChar'));
     if (!result.ok) return result;
-    return { ok: true, output: result.value.rows.join('\n'), notes: result.value.note ? [result.value.note] : [] };
+    return tableResult(result.value.tables, { notes: result.value.note ? [result.value.note] : [] });
   }
   const result = kind === 'date' ? dateRows(minText, maxText) : numberRows(minText, maxText, clean('step'));
   if (!result.ok) return result;
-  return { ok: true, output: result.value.join('\n') };
+  return tableResult(result.value);
 }
 
 export const tool: TextTool = {
