@@ -7,7 +7,7 @@ export type WhitespaceMode = 'none' | 'amount' | 'all';
 export interface DiffOptions {
   /** none: 空白も比べる。amount: 空白の数の違いと行末の空白を無視する。all: 空白をすべて無視する。 */
   whitespace: WhitespaceMode;
-  /** CRLF・LF・CR の違いを無視する。最後の行に改行が有るか無いかは、無視しない。 */
+  /** CRLF・LF・CR の違いを無視する。 */
   ignoreNewline: boolean;
   ignoreCase: boolean;
 }
@@ -45,8 +45,14 @@ export interface DiffLine {
 
 export interface DiffResult {
   lines: DiffLine[];
-  /** 違う行が 1 つも無いとき true。 */
+  /** 違う行が 1 つも無く、最後の改行の有無も同じとき true。 */
   same: boolean;
+  /**
+   * 最後の行に改行があるか。行の比べ方では、最後の改行の有無を行の違いとして数えない
+   * （片方の最後の行が、もう片方では途中の行にあるとき、同じ行として並べるため）。有無の違いは、ここで知らせる。
+   * unified の出力（formatUnified）では、有無の違いも正確に書く。
+   */
+  finalNewline: { before: boolean; after: boolean };
   added: number;
   removed: number;
   /** 文字単位の比較を省いたとき、その理由。 */
@@ -81,8 +87,22 @@ function normalizeText(text: string, options: DiffOptions): string {
   return key;
 }
 
-function lineKey(line: SourceLine, options: DiffOptions): string {
-  const eol = options.ignoreNewline && line.eol !== '' ? '\n' : line.eol;
+/** 行の終わりのうち、いちばん多いもの。無ければ null。 */
+function commonEol(lines: readonly SourceLine[]): Eol | null {
+  const counts = new Map<Eol, number>();
+  for (const line of lines) if (line.eol !== '') counts.set(line.eol, (counts.get(line.eol) ?? 0) + 1);
+  let best: Eol | null = null;
+  for (const [eol, count] of counts) if (best === null || count > (counts.get(best) ?? 0)) best = eol;
+  return best;
+}
+
+/**
+ * 比べるための行の鍵。最後の行に改行が無いときは、その文章でいちばん多い行の終わりがあるものとみなす。
+ * 最後の改行の有無だけで、同じ行が「消した行」と「足した行」に分かれないようにするため。
+ */
+function lineKey(line: SourceLine, options: DiffOptions, missingEol: Eol): string {
+  const actual = line.eol === '' ? missingEol : line.eol;
+  const eol = options.ignoreNewline ? '\n' : actual;
   return `${normalizeText(line.text, options)}\u0000${eol}`;
 }
 
@@ -107,9 +127,12 @@ function toIds(aKeys: readonly string[], bKeys: readonly string[]): [Int32Array,
 export function diffText(before: string, after: string, options: DiffOptions): DiffResult {
   const a = splitLines(before);
   const b = splitLines(after);
+  // 最後の改行が無い行に当てはめる行の終わり。その文章に無ければ相手の文章のもの、どちらにも無ければ LF。
+  const aEol = commonEol(a) ?? commonEol(b) ?? '\n';
+  const bEol = commonEol(b) ?? commonEol(a) ?? '\n';
   const [aIds, bIds] = toIds(
-    a.map((line) => lineKey(line, options)),
-    b.map((line) => lineKey(line, options)),
+    a.map((line) => lineKey(line, options, aEol)),
+    b.map((line) => lineKey(line, options, bEol)),
   );
   const { edits, approximate } = diffSequences(aIds, bIds);
 
@@ -132,8 +155,37 @@ export function diffText(before: string, after: string, options: DiffOptions): D
     }
   }
 
+  groupChanges(lines);
   const charLevelSkipped = addSegments(lines, options);
-  return { lines, same: added === 0 && removed === 0, added, removed, charLevelSkipped, approximate };
+  const finalNewline = {
+    before: a.length === 0 || a[a.length - 1].eol !== '',
+    after: b.length === 0 || b[b.length - 1].eol !== '',
+  };
+  const same = added === 0 && removed === 0 && finalNewline.before === finalNewline.after;
+  return { lines, same, added, removed, finalNewline, charLevelSkipped, approximate };
+}
+
+/**
+ * 同じ行に挟まれた変更のまとまりの中で、消した行を先に、足した行を後に並べ替える（それぞれの順は保つ）。
+ * Myers 法の結果は両方が交互に並ぶことがあり、git diff と同じ並びのほうが読みやすいため。
+ */
+function groupChanges(lines: DiffLine[]): void {
+  let i = 0;
+  while (i < lines.length) {
+    if (lines[i].op === 'equal') {
+      i += 1;
+      continue;
+    }
+    let end = i;
+    while (end < lines.length && lines[end].op !== 'equal') end += 1;
+    const run = lines.slice(i, end);
+    const ordered = [...run.filter((l) => l.op === 'delete'), ...run.filter((l) => l.op === 'insert')];
+    // splice に展開して渡すと、数万行のまとまりで引数の数の上限を超えるので、1 つずつ入れ直す。
+    ordered.forEach((line, k) => {
+      lines[i + k] = line;
+    });
+    i = end;
+  }
 }
 
 /** 消した行と足した行が続く所で、上から順に対にする。対になった 2 行の中を文字単位で比べる。 */
@@ -286,14 +338,26 @@ export function toHunks(lines: readonly DiffLine[], context: number): Hunk[] {
   });
 }
 
-const NO_NEWLINE = '\\ No newline at end of file';
+/**
+ * 同じ行として並べた行のうち、最後の改行の有無だけが違うものを、消した行と足した行に分ける。
+ * patch では改行の有無の違いも変更として書かないと、当てた結果が変更後と一致しないため。
+ */
+function splitFinalNewline(line: DiffLine): DiffLine[] {
+  if (line.op !== 'equal' || (line.oldEol === '') === (line.eol === '')) return [line];
+  return [
+    { ...line, op: 'delete', newNo: null, text: line.oldText, eol: line.oldEol },
+    { ...line, op: 'insert', oldNo: null, oldText: '', oldEol: '' },
+  ];
+}
+
+const NO_NEWLINE ='\\ No newline at end of file';
 
 /**
  * unified 形式の差分。行の終わりは元の文章のまま（CRLF なら CRLF）にする。patch で当てられる形にするため。
  * 最後の行に改行が無いときは、GNU diff と同じく「\ No newline at end of file」を付ける。
  */
 export function formatUnified(lines: readonly DiffLine[], oldLabel: string, newLabel: string, context = 3): string {
-  const hunks = toHunks(lines, context);
+  const hunks = toHunks(lines.flatMap(splitFinalNewline), context);
   if (hunks.length === 0) return '';
   const out: string[] = [`--- ${oldLabel}\n`, `+++ ${newLabel}\n`];
   const range = (start: number, count: number): string => (count === 1 ? `${start}` : `${start},${count}`);

@@ -274,10 +274,12 @@ const { preset } = Astro.props;
     return node;
   }
 
-  /** 変わった行で、相手と行の終わりが違うとき、または最後の行に改行が無いときに書き添える。 */
+  /**
+   * 変わった行で、相手と改行コードが違うときに書き添える。
+   * 最後の改行の有無は行の違いとして扱わず、表の外の知らせに出す。
+   */
   function eolNote(line: DiffLine, other: DiffLine | null): string {
-    if (line.op === 'equal') return '';
-    if (line.eol === '') return '最後の改行なし';
+    if (line.op === 'equal' || line.eol === '') return '';
     if (ignoreNewline.checked) return '';
     if (other && other.op !== 'equal' && other.eol !== '' && other.eol !== line.eol) return describeEol(line.eol);
     return '';
@@ -409,13 +411,20 @@ const { preset } = Astro.props;
     current = diffText(before, after, options());
     console.debug(`差分の計算: ${(performance.now() - started).toFixed(1)} ms`);
 
+    const lineChanged = current.added > 0 || current.removed > 0;
     summary.textContent = current.same
       ? '違いはありません。'
-      : `消した行 ${current.removed.toLocaleString()} 行、足した行 ${current.added.toLocaleString()} 行`;
-    const truncated = current.same ? false : renderTable(current);
-    el('diff-wrap').hidden = current.same;
+      : lineChanged
+        ? `消した行 ${current.removed.toLocaleString()} 行、足した行 ${current.added.toLocaleString()} 行`
+        : '行の違いはありません。最後の改行の有無だけが違います。';
+    const truncated = lineChanged ? renderTable(current) : false;
+    el('diff-wrap').hidden = !lineChanged;
 
+    const { finalNewline } = current;
     const messages = [
+      finalNewline.before !== finalNewline.after &&
+        (finalNewline.before ? '変更後は最後に改行がありません。' : '変更前は最後に改行がありません。') +
+          'コピーと保存の差分には、この違いも書きます。',
       current.approximate &&
         '違いが大きすぎるため、一部は最も短い差分を探さずに「まとめて消して、まとめて足した」形で示しています。',
       current.charLevelSkipped,

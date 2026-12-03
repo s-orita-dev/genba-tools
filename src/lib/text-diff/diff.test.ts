@@ -115,6 +115,51 @@ describe('diffText', () => {
     );
   });
 
+  it('片方の最後の行がもう片方では途中にあっても、同じ行として並べ、件数に数えない', () => {
+    const before = 'host=a\nport=1\nuser=x\ntimeout=30';
+    const after = 'host=b\nport=2\nuser=y\ntimeout=30\nretry=3\n';
+    const result = diffText(before, after, PLAIN);
+    expect(result.removed).toBe(3);
+    expect(result.added).toBe(4);
+    const timeout = result.lines.filter((l) => l.text === 'timeout=30');
+    expect(timeout).toHaveLength(1);
+    expect(timeout[0].op).toBe('equal');
+    expect(result.finalNewline).toEqual({ before: false, after: true });
+    expect(result.same).toBe(false);
+    // unified では、最後の改行の有無も patch で当たる形で書く。
+    expect(formatUnified(result.lines, 'a', 'b')).toBe(
+      [
+        '--- a',
+        '+++ b',
+        '@@ -1,4 +1,5 @@',
+        '-host=a',
+        '-port=1',
+        '-user=x',
+        '+host=b',
+        '+port=2',
+        '+user=y',
+        '-timeout=30',
+        '\\ No newline at end of file',
+        '+timeout=30',
+        '+retry=3',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('最後の改行の有無だけが違うときは、行の違いは 0 件で、有無の違いを知らせる', () => {
+    const result = diffText('a\nb', 'a\nb\n', PLAIN);
+    expect([result.removed, result.added]).toEqual([0, 0]);
+    expect(result.same).toBe(false);
+    expect(result.finalNewline).toEqual({ before: false, after: true });
+    expect(formatUnified(result.lines, 'x', 'y')).toBe('--- x\n+++ y\n@@ -1,2 +1,2 @@\n a\n-b\n\\ No newline at end of file\n+b\n');
+  });
+
+  it('CRLF の文章で最後の改行が無いときも、CRLF の行として比べる', () => {
+    const result = diffText('a\r\nb', 'a\r\nb\r\nc\r\n', PLAIN);
+    expect([result.removed, result.added]).toEqual([0, 1]);
+  });
+
   it('末尾の改行の有無は、改行コードを無視する設定でも違いとして残す', () => {
     expect(diffText('a\n', 'a', { ...PLAIN, ignoreNewline: true }).same).toBe(false);
   });
