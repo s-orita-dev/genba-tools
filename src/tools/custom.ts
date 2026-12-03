@@ -215,4 +215,30 @@ export const CUSTOM_TOOLS: readonly ToolMeta[] = [
       },
     ],
   },
+  {
+    slug: 'file-hash',
+    name: 'ファイルのハッシュ値の確認',
+    summary: 'ファイルの SHA-256・SHA-1・SHA-512・MD5・CRC32 を出し、配布元に書かれた値と合うかを確かめます。ファイルは端末の外に出しません。',
+    category: 'file',
+    entries: [
+      {
+        slug: 'md5',
+        title: 'ファイルの MD5 を出す（チェックサムの確認）',
+        summary: 'ファイルの MD5 を出します。期待する値を貼ると、合うかどうかを示します。',
+        preset: { algorithm: 'md5' },
+      },
+      {
+        slug: 'compare',
+        title: '2 つのファイルが同じか確かめる',
+        summary: '2 つのファイルのハッシュ値と大きさを比べ、中身が同じかどうかを示します。',
+        preset: { mode: 'compare' },
+      },
+      {
+        slug: 'text',
+        title: '文字列のハッシュ値（SHA-256）を出す',
+        summary: '入れた文字を UTF-8 にして、SHA-256 などのハッシュ値を出します。',
+        preset: { mode: 'text' },
+      },
+    ],
+  },
 ];

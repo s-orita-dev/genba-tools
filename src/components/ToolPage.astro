@@ -5,6 +5,7 @@ import BusinessDaysTool from '../tools/custom/BusinessDaysTool.astro';
 import CsvViewerTool from '../tools/custom/CsvViewerTool.astro';
 import EncodingTool from '../tools/custom/EncodingTool.astro';
 import ExcelToMarkdownTool from '../tools/custom/ExcelToMarkdownTool.astro';
+import FileHashTool from '../tools/custom/FileHashTool.astro';
 import FixedLengthTool from '../tools/custom/FixedLengthTool.astro';
 import MaskingTool from '../tools/custom/MaskingTool.astro';
 import TextDiffTool from '../tools/custom/TextDiffTool.astro';
@@ -28,6 +29,7 @@ const CUSTOM_COMPONENTS = {
   'fixed-length': FixedLengthTool,
   zengin: ZenginTool,
   'csv-viewer': CsvViewerTool,
+  'file-hash': FileHashTool,
 } as const;
 
 const { slug, entrySlug } = Astro.props;
