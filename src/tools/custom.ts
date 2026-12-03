@@ -189,4 +189,30 @@ export const CUSTOM_TOOLS: readonly ToolMeta[] = [
       },
     ],
   },
+  {
+    slug: 'csv-viewer',
+    name: 'CSV の表示と列の抽出',
+    summary: 'CSV・TSV を表で見て、列を選んで取り出し、絞り込みと並べ替えをして保存します。先頭の 0 や長い数字は文字のまま残します。',
+    category: 'file',
+    entries: [
+      {
+        slug: 'tsv',
+        title: 'TSV（タブ区切り）のファイルを表で見る',
+        summary: 'タブ区切りのファイルを表にして、列を選んで取り出したり、文字で絞り込んだりします。',
+        preset: { delimiter: 'tab' },
+      },
+      {
+        slug: 'csv-to-tsv',
+        title: 'CSV を TSV に変換する（区切り文字を変える）',
+        summary: 'カンマ区切りの CSV を読み、タブ区切りで保存・コピーします。値の中のカンマや改行もくずれません。',
+        preset: { outDelimiter: 'tab' },
+      },
+      {
+        slug: 'ragged',
+        title: 'CSV の列の数がそろわない行を探す',
+        summary: '見出しと列の数が違う行だけを、行の番号と一緒に出します。引用符の閉じ忘れも知らせます。',
+        preset: { onlyRagged: true },
+      },
+    ],
+  },
 ];

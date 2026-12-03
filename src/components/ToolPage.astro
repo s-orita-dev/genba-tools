@@ -2,6 +2,7 @@
 // ツールのページと、用途別の入口ページの共通の中身。
 import Base from '../layouts/Base.astro';
 import BusinessDaysTool from '../tools/custom/BusinessDaysTool.astro';
+import CsvViewerTool from '../tools/custom/CsvViewerTool.astro';
 import EncodingTool from '../tools/custom/EncodingTool.astro';
 import ExcelToMarkdownTool from '../tools/custom/ExcelToMarkdownTool.astro';
 import FixedLengthTool from '../tools/custom/FixedLengthTool.astro';
@@ -26,6 +27,7 @@ const CUSTOM_COMPONENTS = {
   'business-days': BusinessDaysTool,
   'fixed-length': FixedLengthTool,
   zengin: ZenginTool,
+  'csv-viewer': CsvViewerTool,
 } as const;
 
 const { slug, entrySlug } = Astro.props;

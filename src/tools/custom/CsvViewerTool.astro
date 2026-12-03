@@ -1,0 +1,552 @@
+---
+import FileDrop from '../../components/FileDrop.astro';
+import type { OptionValues } from '../types';
+
+interface Props {
+  /**
+   * 入口ページの設定。delimiter（comma・tab）で読む区切り文字、outDelimiter（comma・tab）で書き出す区切り文字、
+   * outEncoding（utf8-bom・utf8・sjis）、onlyRagged（true で列の数がそろわない行だけ）。
+   */
+  preset: OptionValues;
+}
+
+const { preset } = Astro.props;
+---
+
+<div
+  id="cv-preset"
+  data-delimiter={preset.delimiter}
+  data-out-delimiter={preset.outDelimiter}
+  data-out-encoding={preset.outEncoding}
+  data-only-ragged={preset.onlyRagged}
+  hidden
+>
+</div>
+
+<FileDrop id="cv-drop" note="CSV・TSV のファイル。文字コードと区切り文字は自動で判定します。50 MB まで。" accept=".csv,.tsv,.txt,text/csv,text/plain" />
+<p class="message" id="cv-error" role="alert" hidden></p>
+<div class="field">
+  <label for="cv-text">CSV・TSV</label>
+  <textarea id="cv-text" spellcheck="false" wrap="off" placeholder="ここに貼り付けることもできます（Excel からコピーした表はタブ区切りです）"></textarea>
+  <p class="field-note" id="cv-name"></p>
+</div>
+
+<div class="row">
+  <div class="field">
+    <label for="cv-encoding">文字コード（ファイル）</label>
+    <select id="cv-encoding">
+      <option value="auto">自動で判定</option>
+      <option value="utf8">UTF-8</option>
+      <option value="sjis">Shift_JIS（CP932）</option>
+      <option value="eucjp">EUC-JP</option>
+      <option value="utf16le">UTF-16LE</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="cv-delimiter">区切り文字</label>
+    <select id="cv-delimiter">
+      <option value="auto">自動で判定</option>
+      <option value="comma">カンマ（CSV）</option>
+      <option value="tab">タブ（TSV）</option>
+      <option value="semicolon">セミコロン</option>
+      <option value="pipe">縦棒（|）</option>
+    </select>
+  </div>
+</div>
+<div class="field checks">
+  <label><input type="checkbox" id="cv-header" checked /> 1 行目は見出し</label>
+</div>
+
+<section id="cv-result" hidden>
+  <h2>読み取った結果</h2>
+  <dl class="facts" id="cv-facts"></dl>
+  <div class="message" id="cv-notes" role="status" hidden><ul id="cv-note-list"></ul></div>
+
+  <h2>取り出す列と順番</h2>
+  <div class="wrap col-wrap">
+    <table class="sheet-table cols">
+      <thead><tr><th>出す</th><th>順</th><th>列名</th><th>並べ替え</th></tr></thead>
+      <tbody id="cv-cols"></tbody>
+    </table>
+  </div>
+  <div class="actions">
+    <button type="button" id="cv-all">すべての列を出す</button>
+    <button type="button" id="cv-none">すべての列を外す</button>
+  </div>
+
+  <h2>絞り込みと並べ替え</h2>
+  <div class="row">
+    <div class="field">
+      <label for="cv-filter">含む文字</label>
+      <input type="text" id="cv-filter" placeholder="例: 東京" />
+    </div>
+    <div class="field">
+      <label for="cv-filter-col">探す列</label>
+      <select id="cv-filter-col"></select>
+    </div>
+    <div class="field">
+      <label for="cv-filter-mode">残す行</label>
+      <select id="cv-filter-mode">
+        <option value="include">含む行</option>
+        <option value="exclude">含まない行</option>
+      </select>
+    </div>
+  </div>
+  <div class="row">
+    <div class="field">
+      <label for="cv-sort-col">並べ替える列</label>
+      <select id="cv-sort-col"></select>
+    </div>
+    <div class="field">
+      <label for="cv-sort-as">比べ方</label>
+      <select id="cv-sort-as">
+        <option value="text">文字として</option>
+        <option value="number">数として</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="cv-sort-order">順番</label>
+      <select id="cv-sort-order">
+        <option value="asc">小さい順（昇順）</option>
+        <option value="desc">大きい順（降順）</option>
+      </select>
+    </div>
+  </div>
+  <div class="field checks">
+    <label><input type="checkbox" id="cv-only-ragged" /> 列の数がそろわない行だけを出す</label>
+  </div>
+  <p class="field-note">数として比べるときは「1,234」や全角の数字も読みます。数として読めない値は最後に並べます。値そのものは変えません。</p>
+
+  <h2>取り出した表</h2>
+  <p class="field-note" id="cv-count" role="status"></p>
+  <div class="wrap data-wrap">
+    <table class="sheet-table data" id="cv-table"></table>
+  </div>
+  <p class="field-note" id="cv-truncated" hidden></p>
+
+  <h2>書き出す</h2>
+  <div class="row">
+    <div class="field">
+      <label for="cv-out-delimiter">形式</label>
+      <select id="cv-out-delimiter">
+        <option value="comma">CSV（カンマ区切り）</option>
+        <option value="tab">TSV（タブ区切り）</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="cv-out-encoding">文字コード（保存）</label>
+      <select id="cv-out-encoding">
+        <option value="utf8-bom">UTF-8（BOM 付き、Excel 向け）</option>
+        <option value="utf8">UTF-8（BOM なし）</option>
+        <option value="sjis">Shift_JIS（CP932）</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="cv-out-newline">改行</label>
+      <select id="cv-out-newline">
+        <option value="crlf">CRLF（Windows）</option>
+        <option value="lf">LF（Linux・macOS）</option>
+      </select>
+    </div>
+  </div>
+  <div class="field checks">
+    <label><input type="checkbox" id="cv-out-header" checked /> 見出しの行を付ける</label>
+  </div>
+  <div class="actions">
+    <button type="button" class="primary" id="cv-save">取り出した表を保存</button>
+    <button type="button" id="cv-copy">取り出した表をコピー</button>
+  </div>
+  <p class="field-note">保存とコピーは、絞り込みと並べ替えをした全部の行です。値は文字のまま書き出すので、先頭の 0 や長い数字は変わりません。コピーの文字コードは選べません。</p>
+  <p class="field-note" id="cv-done" role="status"></p>
+</section>
+
+<style>
+  .wrap {
+    overflow-x: auto;
+    margin-top: 0.75rem;
+  }
+
+  .col-wrap {
+    max-height: 24rem;
+    overflow-y: auto;
+  }
+
+  .data-wrap {
+    max-height: 36rem;
+    overflow-y: auto;
+  }
+
+  .cols :global(td) {
+    padding: 0.125rem 0.5rem;
+    vertical-align: middle;
+  }
+
+  .cols :global(td.no) {
+    text-align: right;
+    background: var(--head);
+  }
+
+  .cols :global(td button) {
+    padding: 0.125rem 0.5rem;
+    font-size: 0.875rem;
+  }
+
+  .cols :global(td.move) {
+    white-space: nowrap;
+  }
+
+  .data :global(td) {
+    white-space: pre;
+  }
+
+  .data :global(td.no) {
+    text-align: right;
+    background: var(--head);
+    color: var(--ink-soft);
+  }
+
+  .data :global(td.ragged) {
+    background: var(--warn-bg);
+  }
+
+  #cv-filter {
+    width: 14rem;
+    max-width: 100%;
+  }
+
+  .row .field {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .row select {
+    max-width: 100%;
+  }
+</style>
+
+<script>
+  import { type EncodingId, encodeText, ENCODINGS } from '../../lib/encoding/encoding';
+  import {
+    delimiterLabel,
+    detectDelimiter,
+    formatCsv,
+    parseCsv,
+    project,
+    raggedRows,
+    toTable,
+    viewRows,
+    type Delimiter,
+    type Table,
+  } from '../../lib/csv-viewer/csv';
+  import { decodeFast, detectEncodingFast } from '../../lib/csv-viewer/decode';
+  import { copyText, el, formatSize, saveFile, wireFileDrop } from '../../lib/ui';
+
+  const MAX_BYTES = 50 * 1024 * 1024;
+  // 画面の表に出す行の上限。保存とコピーは全部の行。
+  const MAX_SHOWN = 500;
+  const MAX_NOTES = 20;
+  const DELAY_MS = 300;
+
+  const DELIMITER_OF: Readonly<Record<string, Delimiter>> = { comma: ',', tab: '\t', semicolon: ';', pipe: '|' };
+
+  const text = el<HTMLTextAreaElement>('cv-text');
+  const encodingSelect = el<HTMLSelectElement>('cv-encoding');
+  const delimiterSelect = el<HTMLSelectElement>('cv-delimiter');
+  const headerCheck = el<HTMLInputElement>('cv-header');
+  const resultBox = el<HTMLElement>('cv-result');
+  const errorBox = el<HTMLParagraphElement>('cv-error');
+  const filterInput = el<HTMLInputElement>('cv-filter');
+  const filterCol = el<HTMLSelectElement>('cv-filter-col');
+  const filterMode = el<HTMLSelectElement>('cv-filter-mode');
+  const sortCol = el<HTMLSelectElement>('cv-sort-col');
+  const sortAs = el<HTMLSelectElement>('cv-sort-as');
+  const sortOrder = el<HTMLSelectElement>('cv-sort-order');
+  const onlyRagged = el<HTMLInputElement>('cv-only-ragged');
+  const outDelimiter = el<HTMLSelectElement>('cv-out-delimiter');
+  const outEncoding = el<HTMLSelectElement>('cv-out-encoding');
+  const outNewline = el<HTMLSelectElement>('cv-out-newline');
+  const outHeader = el<HTMLInputElement>('cv-out-header');
+
+  /** 読み込んだファイルのバイト列。文字コードを選び直したときに読み直す。貼り付けのときは null。 */
+  let fileBytes: Uint8Array | null = null;
+  let fileLabel = '';
+  let table: Table | null = null;
+  let delimiter: Delimiter = ',';
+  /** 列の並びと、出すかどうか。 */
+  let columns: { index: number; visible: boolean }[] = [];
+  let view: number[] = [];
+  let pending: ReturnType<typeof setTimeout> | undefined;
+  let loadPending: ReturnType<typeof setTimeout> | undefined;
+
+  function node<K extends keyof HTMLElementTagNameMap>(tag: K, content = '', className = ''): HTMLElementTagNameMap[K] {
+    const n = document.createElement(tag);
+    n.textContent = content;
+    if (className) n.className = className;
+    return n;
+  }
+
+  function option(value: string, label: string): HTMLOptionElement {
+    const o = node('option', label);
+    o.value = value;
+    return o;
+  }
+
+  function ms(start: number): string {
+    return `${Math.round(performance.now() - start).toLocaleString()} ms`;
+  }
+
+  // ---- 読み込み ----
+
+  function decodeCurrent(): { text: string; encodingLabel: string } | null {
+    if (!fileBytes) return { text: text.value, encodingLabel: '貼り付けた文字' };
+    const chosen = encodingSelect.value;
+    const encoding: EncodingId | null = chosen === 'auto' ? detectEncodingFast(fileBytes) : (chosen as EncodingId);
+    if (!encoding) {
+      errorBox.textContent = `${fileLabel} は文字として読めませんでした。文字コードを選び直すか、テキストのファイルを選んでください。`;
+      errorBox.hidden = false;
+      return null;
+    }
+    const decoded = decodeFast(fileBytes, encoding);
+    return { text: decoded, encodingLabel: `${ENCODINGS[encoding].label}${chosen === 'auto' ? '（自動で判定）' : ''}` };
+  }
+
+  function load(): void {
+    clearTimeout(loadPending);
+    loadPending = undefined;
+    const start = performance.now();
+    errorBox.hidden = true;
+    const decoded = decodeCurrent();
+    if (!decoded) {
+      resultBox.hidden = true;
+      return;
+    }
+    if (decoded.text === '') {
+      table = null;
+      resultBox.hidden = true;
+      return;
+    }
+    const auto = delimiterSelect.value === 'auto';
+    delimiter = auto ? detectDelimiter(decoded.text) : DELIMITER_OF[delimiterSelect.value];
+    const parsed = parseCsv(decoded.text, delimiter);
+    table = toTable(parsed.rows, headerCheck.checked);
+    const readMs = ms(start);
+
+    const ragged = raggedRows(table);
+    el('cv-facts').replaceChildren(
+      ...(
+        [
+          ['入力', fileBytes ? fileLabel : '貼り付けた文字'],
+          ['文字コード', decoded.encodingLabel],
+          ['区切り文字', `${delimiterLabel(delimiter)}${auto ? '（自動で判定）' : ''}`],
+          ['行の数', `${table.body.length.toLocaleString()} 行${table.headerLine ? '（見出しを除く）' : ''}`],
+          ['列の数', `${table.expectedWidth.toLocaleString()} 列${table.width !== table.expectedWidth ? `（一番長い行は ${table.width} 列）` : ''}`],
+          ['読み込みの時間', readMs],
+        ] as const
+      ).flatMap(([t, d]) => [node('dt', t), node('dd', d)]),
+    );
+
+    const notes: string[] = [];
+    if (parsed.unclosedQuoteAt !== null) {
+      notes.push(`${parsed.unclosedQuoteAt} 行目の引用符（"）が閉じていません。そこから最後までを 1 つの値として読んでいます。区切り文字と引用符を確かめてください。`);
+    }
+    if (ragged.length > 0) {
+      notes.push(`列の数が ${table.expectedWidth} 列でない行が ${ragged.length.toLocaleString()} 行あります。表では色を付け、行の番号の前に「※」を付けています。`);
+      for (const r of ragged.slice(0, MAX_NOTES)) notes.push(`${r.line} 行目: ${r.columns} 列`);
+      if (ragged.length > MAX_NOTES) notes.push(`ほか ${(ragged.length - MAX_NOTES).toLocaleString()} 行`);
+    }
+    el('cv-note-list').replaceChildren(...notes.map((n) => node('li', n)));
+    el('cv-notes').hidden = notes.length === 0;
+
+    columns = table.header.map((_, index) => ({ index, visible: true }));
+    fillColumnSelects();
+    renderColumns();
+    resultBox.hidden = false;
+    renderView();
+  }
+
+  // ---- 列 ----
+
+  function fillColumnSelects(): void {
+    if (!table) return;
+    const names = table.header.map((h, i) => option(String(i), `${i + 1}. ${h}`));
+    filterCol.replaceChildren(option('-1', 'すべての列'), ...names.map((o) => o.cloneNode(true) as HTMLOptionElement));
+    sortCol.replaceChildren(option('-1', '並べ替えない'), ...names);
+  }
+
+  function moveColumn(from: number, to: number): void {
+    if (to < 0 || to >= columns.length) return;
+    const [moved] = columns.splice(from, 1);
+    columns.splice(to, 0, moved);
+    renderColumns();
+    renderView();
+    el<HTMLButtonElement>(`cv-move-${moved.index}-${to < from ? 'up' : 'down'}`).focus();
+  }
+
+  function renderColumns(): void {
+    if (!table) return;
+    const header = table.header;
+    el('cv-cols').replaceChildren(
+      ...columns.map((col, pos) => {
+        const row = node('tr');
+        const check = node('input');
+        check.type = 'checkbox';
+        check.checked = col.visible;
+        check.setAttribute('aria-label', `「${header[col.index]}」を出す`);
+        check.addEventListener('change', () => {
+          col.visible = check.checked;
+          renderView();
+        });
+        const checkCell = node('td');
+        checkCell.append(check);
+
+        const move = node('td', '', 'move');
+        for (const [dir, label, delta] of [
+          ['up', '上へ', -1],
+          ['down', '下へ', 1],
+        ] as const) {
+          const button = node('button', label);
+          button.type = 'button';
+          button.id = `cv-move-${col.index}-${dir}`;
+          button.setAttribute('aria-label', `「${header[col.index]}」を${label}`);
+          button.disabled = (delta < 0 && pos === 0) || (delta > 0 && pos === columns.length - 1);
+          button.addEventListener('click', () => moveColumn(pos, pos + delta));
+          move.append(button, ' ');
+        }
+        row.append(checkCell, node('td', String(pos + 1), 'no mono'), node('td', `${header[col.index]}（元の ${col.index + 1} 列目）`), move);
+        return row;
+      }),
+    );
+  }
+
+  // ---- 表示 ----
+
+  function visibleColumns(): number[] {
+    return columns.filter((c) => c.visible).map((c) => c.index);
+  }
+
+  function computeView(): void {
+    if (!table) return;
+    const column = Number(sortCol.value);
+    view = viewRows(table, {
+      columns: visibleColumns(),
+      filter: filterInput.value,
+      filterColumn: Number(filterCol.value),
+      filterExclude: filterMode.value === 'exclude',
+      sort: column >= 0 ? { column, descending: sortOrder.value === 'desc', as: sortAs.value === 'number' ? 'number' : 'text' } : null,
+      onlyRagged: onlyRagged.checked,
+    });
+  }
+
+  function renderView(): void {
+    clearTimeout(pending);
+    pending = undefined;
+    if (!table) return;
+    const start = performance.now();
+    computeView();
+    const cols = visibleColumns();
+    const head = node('thead');
+    const headRow = node('tr');
+    headRow.append(node('th', '行'), ...cols.map((c) => node('th', table!.header[c])));
+    head.append(headRow);
+    const body = node('tbody');
+    for (const i of view.slice(0, MAX_SHOWN)) {
+      const row = table.body[i];
+      const tr = node('tr');
+      const ragged = row.length !== table.expectedWidth;
+      const line = i + table.headerLine + 1;
+      tr.append(node('td', ragged ? `※${line}` : String(line), ragged ? 'no mono ragged' : 'no mono'));
+      for (const c of cols) tr.append(node('td', row[c] ?? '', 'mono'));
+      body.append(tr);
+    }
+    el('cv-table').replaceChildren(head, body);
+    el('cv-count').textContent = `${view.length.toLocaleString()} 行、${cols.length} 列（全部で ${table.body.length.toLocaleString()} 行）。絞り込みと並べ替えに ${ms(start)}。`;
+    const truncated = el<HTMLParagraphElement>('cv-truncated');
+    truncated.hidden = view.length <= MAX_SHOWN;
+    truncated.textContent = `表には先頭の ${MAX_SHOWN.toLocaleString()} 行だけを出しています。保存とコピーは ${view.length.toLocaleString()} 行すべてです。`;
+    el('cv-done').textContent = '';
+  }
+
+  function schedule(): void {
+    clearTimeout(pending);
+    pending = setTimeout(renderView, DELAY_MS);
+  }
+
+  // ---- 書き出し ----
+
+  function output(): string {
+    if (loadPending !== undefined) load();
+    if (pending !== undefined) renderView();
+    if (!table) return '';
+    const delim: Delimiter = outDelimiter.value === 'tab' ? '\t' : ',';
+    return formatCsv(project(table, view, visibleColumns(), outHeader.checked), delim, outNewline.value === 'lf' ? '\n' : '\r\n');
+  }
+
+  function save(): void {
+    if (!table) return;
+    const encoding: EncodingId = outEncoding.value === 'sjis' ? 'sjis' : outEncoding.value === 'utf8' ? 'utf8' : 'utf8-bom';
+    const { bytes, altered } = encodeText(output(), encoding);
+    const name = outDelimiter.value === 'tab' ? 'extracted.tsv' : 'extracted.csv';
+    saveFile(name, bytes, outDelimiter.value === 'tab' ? 'text/tab-separated-values' : 'text/csv');
+    const done = `${name} として保存しました（${ENCODINGS[encoding].label}、${view.length.toLocaleString()} 行）。`;
+    el('cv-done').textContent =
+      altered.length > 0 ? `${done} Shift_JIS で表せない文字（${altered.slice(0, 5).map((a) => a.char).join('、')} など）は「${altered[0].becomes}」などに置き換わりました。` : done;
+  }
+
+  async function copy(): Promise<void> {
+    const status = el('cv-done');
+    try {
+      await copyText(output());
+      status.textContent = `取り出した表をコピーしました（${view.length.toLocaleString()} 行）。`;
+    } catch (error) {
+      console.error(error);
+      status.textContent = 'コピーできませんでした。ブラウザでクリップボードへの書き込みを許可してから、もう一度押してください。';
+    }
+  }
+
+  // ---- つなぐ ----
+
+  const preset = el('cv-preset').dataset;
+  if (preset.delimiter && preset.delimiter in DELIMITER_OF) delimiterSelect.value = preset.delimiter;
+  if (preset.outDelimiter === 'tab' || preset.outDelimiter === 'comma') outDelimiter.value = preset.outDelimiter;
+  if (preset.outEncoding && ['utf8-bom', 'utf8', 'sjis'].includes(preset.outEncoding)) outEncoding.value = preset.outEncoding;
+  if (preset.onlyRagged === 'true') onlyRagged.checked = true;
+
+  wireFileDrop({
+    id: 'cv-drop',
+    maxBytes: MAX_BYTES,
+    onError: (message) => {
+      errorBox.textContent = message;
+      errorBox.hidden = false;
+    },
+    onFile: async (file) => {
+      fileBytes = new Uint8Array(await file.arrayBuffer());
+      fileLabel = `${file.name}（${formatSize(file.size)}）`;
+      // 大きなファイルを欄に入れると入力が重くなるため、欄には入れない。
+      text.value = '';
+      el('cv-name').textContent = `${fileLabel} を読み込みました。欄に貼り付けると、貼り付けた文字に切り替わります。`;
+      load();
+    },
+  });
+
+  text.addEventListener('input', () => {
+    fileBytes = null;
+    el('cv-name').textContent = '';
+    clearTimeout(loadPending);
+    loadPending = setTimeout(load, DELAY_MS);
+  });
+  for (const control of [encodingSelect, delimiterSelect, headerCheck]) control.addEventListener('change', load);
+  for (const control of [filterCol, filterMode, sortCol, sortAs, sortOrder, onlyRagged]) control.addEventListener('change', renderView);
+  filterInput.addEventListener('input', schedule);
+  el('cv-all').addEventListener('click', () => {
+    for (const c of columns) c.visible = true;
+    renderColumns();
+    renderView();
+  });
+  el('cv-none').addEventListener('click', () => {
+    for (const c of columns) c.visible = false;
+    renderColumns();
+    renderView();
+  });
+  el('cv-save').addEventListener('click', save);
+  el('cv-copy').addEventListener('click', () => void copy());
+</script>
