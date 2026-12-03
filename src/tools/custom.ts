@@ -61,4 +61,100 @@ export const CUSTOM_TOOLS: readonly ToolMeta[] = [
     category: 'file',
     entries: [],
   },
+  {
+    slug: 'text-diff',
+    name: '差分の比較',
+    summary: '2 つの文章を行ごとに比べ、変わった行の中の違う文字まで示します。差分は unified 形式でコピー・保存できます。',
+    category: 'text',
+    entries: [
+      {
+        slug: 'config-files',
+        title: '2 つの設定ファイルの違いを見る',
+        summary: '変更前と変更後の設定ファイルを横に並べて、変わった行と文字を示します。',
+        preset: { view: 'side' },
+      },
+      {
+        slug: 'ignore-whitespace',
+        title: '空白や字下げの違いを無視して比べる',
+        summary: '空白と字下げの違いを無視して、中身が変わった行だけを示します。',
+        preset: { view: 'side', whitespace: 'all' },
+      },
+      {
+        slug: 'ignore-newline',
+        title: '改行コード（CRLF と LF）の違いを無視して比べる',
+        summary: 'Windows と Linux で改行コードが違うファイルを、改行コードの違いを無視して比べます。',
+        preset: { view: 'side', ignoreNewline: true },
+      },
+      {
+        slug: 'unified',
+        title: 'unified 形式の差分（パッチ）を作る',
+        summary: '2 つの文章の差分を、git diff と同じ unified 形式で 1 列に並べます。そのままコピーや保存ができます。',
+        preset: { view: 'unified' },
+      },
+    ],
+  },
+  {
+    slug: 'business-days',
+    name: '営業日と祝日の計算',
+    summary: '土日と日本の祝日、会社の休日を除いて、何営業日後の日付や、期間の中の営業日数を出します。',
+    category: 'datetime',
+    entries: [
+      {
+        slug: 'due-date',
+        title: '納期を営業日で計算する（5 営業日後の日付）',
+        summary: '開始日から 5 営業日後の日付を出します。間にある土日と祝日は、理由と一緒に表に出します。',
+        preset: { mode: 'add', days: 5 },
+      },
+      {
+        slug: 'days-before',
+        title: '3 営業日前の日付を出す（支払日や締め日から逆算）',
+        summary: '指定した日から 3 営業日さかのぼった日付を出します。',
+        preset: { mode: 'add', days: -3 },
+      },
+      {
+        slug: 'count',
+        title: '期間の中の営業日数を数える',
+        summary: '開始日から終了日までの営業日数を、年末年始を除いて数えます。',
+        preset: { mode: 'count', yearEnd: true },
+      },
+      {
+        slug: 'holidays',
+        title: 'その年の祝日の一覧（振替休日を含む）',
+        summary: 'その年の祝日、振替休日、国民の休日を一覧にします。表計算ソフトに貼れる形でコピーできます。',
+        preset: { mode: 'list' },
+      },
+    ],
+  },
+  {
+    slug: 'fixed-length',
+    name: '固定長ファイルの表示と作成',
+    summary: '項目の定義に従って固定長のデータを項目ごとの表にします。CSV から固定長を作ることもできます。',
+    category: 'file',
+    entries: [
+      {
+        slug: 'sjis-bytes',
+        title: '固定長ファイルを Shift_JIS のバイト数で区切って表にする',
+        summary: '項目の定義（名前、バイト数、寄せ）を貼って、固定長のデータを項目ごとの表にします。全角文字の途中で切れる所も知らせます。',
+        preset: { mode: 'parse', unit: 'sjis' },
+      },
+      {
+        slug: 'no-newline',
+        title: '改行の無い固定長ファイルを読む',
+        summary: '改行で区切られていない固定長のデータを、定義の長さの合計ごとに 1 件として表にします。',
+        preset: { mode: 'parse', unit: 'sjis', separator: 'none' },
+      },
+      {
+        slug: 'char-count',
+        title: '固定長のデータを文字数で区切る',
+        summary: '全角も 1 文字として数え、文字数で項目に分けます。UTF-8 のデータに使います。',
+        preset: { mode: 'parse', unit: 'char' },
+      },
+      {
+        slug: 'csv-to-fixed',
+        title: 'CSV から固定長ファイルを作る',
+        summary: 'CSV や Excel の表を、項目の定義に従って Shift_JIS の固定長にします。長さを超える値があれば、作る前に知らせます。',
+        preset: { mode: 'build', unit: 'sjis' },
+      },
+    ],
+  },
 ];

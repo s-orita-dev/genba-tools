@@ -1,9 +1,12 @@
 ---
 // ツールのページと、用途別の入口ページの共通の中身。
 import Base from '../layouts/Base.astro';
+import BusinessDaysTool from '../tools/custom/BusinessDaysTool.astro';
 import EncodingTool from '../tools/custom/EncodingTool.astro';
 import ExcelToMarkdownTool from '../tools/custom/ExcelToMarkdownTool.astro';
+import FixedLengthTool from '../tools/custom/FixedLengthTool.astro';
 import MaskingTool from '../tools/custom/MaskingTool.astro';
+import TextDiffTool from '../tools/custom/TextDiffTool.astro';
 import { getTextTool, getTool } from '../tools/registry';
 import { CATEGORIES } from '../tools/types';
 import TextToolPage from './TextToolPage.astro';
@@ -18,6 +21,9 @@ const CUSTOM_COMPONENTS = {
   encoding: EncodingTool,
   masking: MaskingTool,
   'excel-to-markdown': ExcelToMarkdownTool,
+  'text-diff': TextDiffTool,
+  'business-days': BusinessDaysTool,
+  'fixed-length': FixedLengthTool,
 } as const;
 
 const { slug, entrySlug } = Astro.props;
