@@ -45,8 +45,7 @@ const EMPTY_PHRASES = [
 ];
 
 describe('説明文', () => {
-  // 40 個の説明文がそろうまで止めておく。そろったら skip を外す。
-  it.skip('すべてのツールに説明文がある', () => {
+  it('すべてのツールに説明文がある', () => {
     expect(TOOLS.filter((t) => !GUIDES.has(t.slug)).map((t) => t.slug)).toEqual([]);
   });
 

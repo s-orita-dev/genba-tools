@@ -18,6 +18,11 @@ const { slug, guide, textTool, entrySlug, preset = {} } = Astro.props;
 const entryGuide = entrySlug ? guide.entries[entrySlug] : undefined;
 if (entrySlug && !entryGuide) throw new Error(`${slug} の説明文に、入口 ${entrySlug} の分がありません`);
 
+// 表の結果（タブ区切り）や長い行は、横に並べると読めないので、入力と結果を縦に並べる。
+const TAB = String.fromCharCode(9);
+const NEWLINE = String.fromCharCode(10);
+const isWide = (text: string) => text.includes(TAB) || text.split(NEWLINE).some((line) => line.length > 30);
+
 const entryExample = entryGuide && {
   ...entryGuide.example,
   ...exampleOutput(slug, entryGuide.example, textTool, preset),
@@ -32,7 +37,7 @@ const examples = guide.examples.map((e) => ({ ...e, ...exampleOutput(slug, e, te
       <p>{entryGuide.scene}</p>
       <div class="example">
         <p class="example-title">{entryExample.title}</p>
-        <div class="example-pair">
+        <div class:list={['example-pair', { wide: isWide(entryExample.input) || isWide(entryExample.output) }]}>
           <div>
             <p class="example-label">入力</p>
             <pre class="preview">{entryExample.input}</pre>
@@ -75,7 +80,7 @@ const examples = guide.examples.map((e) => ({ ...e, ...exampleOutput(slug, e, te
   examples.map((e) => (
     <div class="example">
       <p class="example-title">{e.title}</p>
-      <div class="example-pair">
+      <div class:list={['example-pair', { wide: isWide(e.input) || isWide(e.output) }]}>
         <div>
           <p class="example-label">入力</p>
           <pre class="preview">{e.input}</pre>
@@ -146,6 +151,10 @@ const examples = guide.examples.map((e) => ({ ...e, ...exampleOutput(slug, e, te
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.5rem;
+  }
+
+  .example-pair.wide {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .example-label {
