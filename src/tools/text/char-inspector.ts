@@ -163,12 +163,6 @@ export const tool: TextTool = {
   run,
   entries: [
     {
-      slug: 'find-zero-width-space',
-      title: 'ゼロ幅スペースなどの見えない文字を探す',
-      summary: 'コピーした文字列に紛れたゼロ幅スペース、BOM、制御文字、方向の書式文字の場所を出します。',
-      preset: { target: 'invisible' },
-    },
-    {
       slug: 'find-fullwidth-space',
       title: '全角スペースとタブを探す',
       summary: '全角スペース、タブ、ノーブレークスペースの場所を出します。半角スペースは出しません。',
