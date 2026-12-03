@@ -81,8 +81,9 @@ describe('ローマ字', () => {
     expect(toHira('chiizu tiizu tsukue tukue')).toBe('ちいず ちいず つくえ つくえ');
   });
 
-  it('b・p の前の「m」は「ん」にする', () => {
-    expect(toHira('shimbun')).toBe('しんぶん');
+  it('b・m・p の前の「m」は「ん」にする（ヘボン式）', () => {
+    expect(toHira('shimbun kammuri tempura')).toBe('しんぶん かんむり てんぷら');
+    expect(convert('KAMMURI', { mode: 'romaji-to-kata' })).toBe('カンムリ');
   });
 
   it('「n」の扱い: 母音の前は次の音節、それ以外と「nn」と「n\'」は「ん」', () => {

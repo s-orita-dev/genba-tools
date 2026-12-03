@@ -169,7 +169,8 @@ function romajiToHira(text: string): { output: string; unknown: Set<string> } {
       continue;
     }
     // ヘボン式の「shimbun」のように、b・p・m の前の「m」は「ん」。
-    if (char === 'm' && (next === 'b' || next === 'p')) {
+    // 「mm」は促音の「っ」ではなく「ん」（kammuri はかんむり）。
+    if (char === 'm' && (next === 'b' || next === 'p' || next === 'm')) {
       out.push('ん');
       i++;
       continue;
