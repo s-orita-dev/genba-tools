@@ -305,22 +305,10 @@ export const tool: TextTool = {
   run,
   entries: [
     {
-      slug: 'align',
-      title: 'Markdown の表の幅をそろえる',
-      summary: '日本語の入った表でも、全角を 2 文字分として数えて縦の線をそろえます。README や設計書の差分が読みやすくなります。',
-      preset: { align: true, columns: '', sortOrder: 'none' },
-    },
-    {
       slug: 'sort-rows',
       title: 'Markdown の表の行を並べ替える',
       summary: '1 列目の値で、表の行を昇順に並べ替えます。列の番号と向きは設定で変えられます。',
       preset: { align: true, sortOrder: 'asc', sortColumn: 1 },
-    },
-    {
-      slug: 'compact',
-      title: 'Markdown の表の余分な空白を詰める',
-      summary: '幅をそろえるための空白を取り、| a | b | の形に詰めます。AI に貼る文字数を減らしたいときや、差分を小さくしたいときに使います。',
-      preset: { align: false, columns: '', sortOrder: 'none' },
     },
   ],
 };

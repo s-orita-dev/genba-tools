@@ -316,22 +316,10 @@ export const tool: TextTool = {
   run,
   entries: [
     {
-      slug: 'decode',
-      title: 'JWT をデコードして中身を見る',
-      summary: 'ヘッダーとペイロードを整形した JSON で出し、日時の項目を日本時間にします。Authorization ヘッダーの値をそのまま貼れます。',
-      preset: { view: 'all' },
-    },
-    {
       slug: 'expiry',
       title: 'JWT の有効期限を日本時間で見る',
       summary: 'exp・iat・nbf だけを日本時間と UTC で出します。比べる日時を入れると、期限が切れているかと残りの時間も出します。',
       preset: { view: 'times' },
-    },
-    {
-      slug: 'payload-json',
-      title: 'JWT のペイロードを JSON で取り出す',
-      summary: 'ペイロードを整形した JSON だけで出します。そのままコピーして、テストのデータや調査のメモに使えます。',
-      preset: { view: 'payload' },
     },
   ],
 };

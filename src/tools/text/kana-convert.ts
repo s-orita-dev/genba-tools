@@ -266,18 +266,6 @@ export const tool: TextTool = {
   run,
   entries: [
     {
-      slug: 'katakana-to-hiragana',
-      title: 'カタカナをひらがなに変換',
-      summary: 'カタカナをひらがなにします。長音の「ー」と、漢字や英数字はそのまま残します。',
-      preset: { mode: 'kata-to-hira' },
-    },
-    {
-      slug: 'hiragana-to-katakana',
-      title: 'ひらがなをカタカナに変換（フリガナの欄に）',
-      summary: 'ひらがなで入っている読みを、全角カタカナにそろえます。',
-      preset: { mode: 'hira-to-kata' },
-    },
-    {
       slug: 'romaji-to-katakana',
       title: 'ローマ字をカタカナに変換',
       summary: "ヘボン式と訓令式のローマ字をカタカナにします。「shimbun」「kan'i」のような綴りも読みます。",

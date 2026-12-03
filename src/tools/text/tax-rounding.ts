@@ -170,12 +170,6 @@ export const tool: TextTool = {
       preset: { direction: 'extract', rate: '10' },
     },
     {
-      slug: 'included-from-excluded',
-      title: '税抜から税込の金額を出す',
-      summary: '税抜の金額に 10% の消費税を足します。明細が複数あれば、明細ごとに丸めた合計と、まとめて丸めた合計の差も出します。',
-      preset: { direction: 'add', rate: '10' },
-    },
-    {
       slug: 'reduced-rate',
       title: '軽減税率 8% の消費税を計算',
       summary: '食料品などの 8% の消費税を計算します。10% の明細が混じるときは、行に「10%」と書きます。',

@@ -153,12 +153,6 @@ export const tool: TextTool = {
   run,
   entries: [
     {
-      slug: 'man-month-to-days',
-      title: '人月を人日と時間に換算',
-      summary: '見積もりの人月を、人日と時間に直します。1 人月 = 20 人日、1 日 = 8 時間で計算します。',
-      preset: { defaultUnit: 'month' },
-    },
-    {
       slug: 'hours-to-man-month',
       title: '作業時間を人月に換算',
       summary: '実績の作業時間を、人日と人月に直します。1 日の時間と 1 か月の日数は現場の決まりに合わせて変えられます。',

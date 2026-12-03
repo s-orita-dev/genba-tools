@@ -124,12 +124,6 @@ export const tool: TextTool = {
   run,
   entries: [
     {
-      slug: 'remove-duplicate-lines',
-      title: '重複した行を消す',
-      summary: '同じ行が 2 回以上あるときに、最初の 1 行だけを残します。行の順番は変えません。',
-      preset: { operation: 'unique', order: 'none' },
-    },
-    {
       slug: 'count-line-occurrences',
       title: '行ごとの出現回数を数える',
       summary: '同じ行が何回出てくるかを、多い順に数えます。ログのエラーの種類や、一覧の重複を集計するときに使います。',
@@ -140,12 +134,6 @@ export const tool: TextTool = {
       title: '行を並べ替える（数字は数の順）',
       summary: '行をあいうえお順・A→Z の順に並べます。「item2」は「item10」より前になります。',
       preset: { operation: 'keep', order: 'asc' },
-    },
-    {
-      slug: 'remove-empty-lines',
-      title: '空行と行末の空白を消す',
-      summary: '空白だけの行を含めて空行を消し、行頭と行末の空白も消します。行の順番と重複はそのまま残します。',
-      preset: { operation: 'keep', order: 'none', trim: true, removeEmpty: true },
     },
   ],
 };

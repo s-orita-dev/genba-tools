@@ -104,12 +104,6 @@ export const tool: TextTool = {
   run,
   entries: [
     {
-      slug: 'mac-filename-dakuten',
-      title: 'Mac のファイル名の濁点が分かれるのを直す（NFD を NFC に）',
-      summary: 'Mac から来たファイル名で「か゛」のように分かれた濁点を、1 文字の「が」にまとめます。見た目が同じでも検索で見つからない問題が直ります。',
-      preset: { form: 'NFC' },
-    },
-    {
       slug: 'nfkc',
       title: '全角英数字や丸数字を NFKC でそろえる',
       summary: '全角英数を半角に、半角カタカナを全角に、①を 1 にそろえます。検索や重複の確かめの前に使います。',

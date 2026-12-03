@@ -467,13 +467,6 @@ export const tool: TextTool = {
   run,
   entries: [
     {
-      slug: 'mybatis-log',
-      title: 'MyBatis のログの SQL にパラメータを入れて読む',
-      summary:
-        'ログの「==>  Preparing:」と「==> Parameters:」の行を貼ると、? に値を入れて整形します。前後のログの行が混ざっていてもかまいません。',
-      preset: { bindParams: true, mode: 'pretty', keywordCase: 'upper' },
-    },
-    {
       slug: 'oracle',
       title: 'Oracle の SQL を整形する（PL/SQL、:name のバインド変数）',
       summary: 'Oracle の書き方（q\'[...]\' の文字列、:1 や :name のバインド変数）を崩さずに整形します。',

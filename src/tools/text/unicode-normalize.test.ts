@@ -84,9 +84,8 @@ describe('互換漢字（人名・地名の異体字）', () => {
     expect(normalize('山\uFA11').notes).toEqual(['変わった文字はありません。すでに NFC の形です。']);
   });
 
-  it('Mac のファイル名の入口ページの設定で、濁点はまとめ、人名の異体字は残す', () => {
-    const preset = tool.entries.find((e) => e.slug === 'mac-filename-dakuten')?.preset ?? {};
-    expect(normalize('\uFA19田_テ\u3099ータ.xlsx', preset).output).toBe('\uFA19田_データ.xlsx');
+  it('最初の設定で、Mac のファイル名の分かれた濁点はまとめ、人名の異体字は残す', () => {
+    expect(normalize('\uFA19田_テ\u3099ータ.xlsx').output).toBe('\uFA19田_データ.xlsx');
   });
 });
 

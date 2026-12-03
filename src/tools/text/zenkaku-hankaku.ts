@@ -130,11 +130,5 @@ export const tool: TextTool = {
       summary: '半角カタカナを全角にします。「ｶﾞ」のような濁点も 1 文字の「ガ」にまとめます。',
       preset: { direction: 'to-zenkaku', alnum: false, symbol: false, space: false, kana: true },
     },
-    {
-      slug: 'kana-to-hankaku',
-      title: '全角カタカナを半角に変換',
-      summary: '全角カタカナを半角カタカナにします。桁数に制限のある項目に入れるときに使います。',
-      preset: { direction: 'to-hankaku', alnum: false, symbol: false, space: false, kana: true },
-    },
   ],
 };

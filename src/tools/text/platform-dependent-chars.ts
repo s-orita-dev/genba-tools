@@ -193,18 +193,6 @@ export const tool: TextTool = {
   run,
   entries: [
     {
-      slug: 'find-circled-numbers',
-      title: '丸数字やローマ数字などの機種依存文字を探す',
-      summary: '①、Ⅰ、㈱、髙 のような、環境によって表示や変換が変わる文字の場所と、置き換えの候補を出します。',
-      preset: { output: 'list', nec: true, ibm: true, wave: false, missing: false, hankaku: false },
-    },
-    {
-      slug: 'find-non-sjis',
-      title: 'Shift_JIS で表せない文字を探す',
-      summary: '絵文字や「鷗」のように、Shift_JIS のファイルにすると「?」になる文字の場所を出します。',
-      preset: { output: 'list', nec: false, ibm: false, wave: false, missing: true, hankaku: false },
-    },
-    {
       slug: 'find-wave-dash',
       title: '波ダッシュ（〜）と全角チルダ（～）の取り違えを探す',
       summary: 'Mac や JIS の環境で入った「〜」を探し、Windows の「～」を候補に出します。マイナス記号やダッシュも対象です。',

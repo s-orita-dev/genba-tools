@@ -572,12 +572,6 @@ export const tool: TextTool = {
   run,
   entries: [
     {
-      slug: 'postgresql',
-      title: 'テーブル定義書から CREATE TABLE を作る（PostgreSQL）',
-      summary: 'Excel のテーブル定義書の表を貼ると、PostgreSQL の CREATE TABLE と COMMENT ON の文にします。VARCHAR2 や NUMBER は VARCHAR と NUMERIC に直します。',
-      preset: { dialect: 'postgresql' },
-    },
-    {
       slug: 'mysql',
       title: 'テーブル定義書から CREATE TABLE を作る（MySQL）',
       summary: 'Excel のテーブル定義書の表を貼ると、MySQL の CREATE TABLE にします。論理名は列ごとの COMMENT に入れます。',
