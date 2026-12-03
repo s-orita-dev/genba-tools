@@ -20,17 +20,34 @@
 - `export const tool: TextTool`（`src/tools/types.ts`）。名前、説明、分類、入力欄、設定、変換の関数 `run`、入口ページを 1 か所に書く。
 - `src/tools/text/<slug>.test.ts`。`run` の入力と出力を確かめる。
 
-ファイルを置けば登録される。共有のファイルは書き換えない。手本は `src/tools/text/zenkaku-hankaku.ts`。
+ファイルを置けば登録される。共有のファイルは書き換えない。手本は `src/tools/text/zenkaku-hankaku.ts`。表の結果を返すツールの手本は `src/tools/text/timestamp.ts`。
 
 `run` の決まり:
 
 - DOM に触らない。同じ入力と設定なら、同じ結果を返す。
 - 受け付けられない入力は、例外ではなく `{ ok: false, message }` で返す。`message` には、何が起きたかと次にすることを書く。
-- 結果と一緒に知らせたいこと（「3 文字は変換できませんでした」など）は `notes` に入れる。
-- 設定は `optString`・`optBoolean`・`optNumber` で取り出す。
+- 結果が表のときは、`tableResult(tables, { warnings, notes })` で返す。`tables` は `TextTable`（`title`、`columns`、`rows`）の並び。画面は表で出し、コピーと保存の文字（`output`）は `tableResult` が表からタブ区切りで作る。`output` を自分で組み立てない。表と食い違うため。
+  - 表が 2 つ以上あるときは、表ごとに見出しの行を付け、空の行を挟んでつなぐ。`title` は画面にだけ出て、コピーする文字には入らない。
+  - 貼り戻す先の列に合わせて、値の行だけをコピーさせたいとき（元の値と並べる、など）は `columnsInOutput: false` にする。
+  - 読めない行は `[元の値, '（読めません）']` のように短い行にしてよい。画面は足りないセルを空にしてそろえる。
+- 結果と一緒に知らせたいことは、`warnings` か `notes` に入れる。
+  - `warnings`: 見落とすと困ること。結果が入力の情報を失った、読めない行があった、上限を超えて一部だけ出した、別の文字に変わった、など。赤い枠で出る。
+  - `notes`: 数え方や前提の説明、件数のまとめ。「備考」の枠で出る。
+  - 迷ったら、利用者がそれを読まずに結果を使ったら困るかで決める。困るなら `warnings`。
+- 設定は `optString`・`optBoolean`・`optNumber` で取り出す。日付の設定（`kind: 'date'`）も `optString` で、値は `YYYY-MM-DD` か、選んでいなければ空文字。
+- 片方の向きでしか使わない設定には `showWhen: { id, equals }` を付ける。ほかの select の設定（`id`）の値が `equals`（1 つの値か、値の並び）に合うときだけ画面に出る。隠れている間も値は `run` に渡るので、`run` の側で使い分ける。
 - 現在の日時や乱数に頼るときは、設定で受け取れるようにして、テストで固定できるようにする。
 
-**専用の画面を持つツール**は、ファイルを読むもの、入力が 2 つあるもの、表で結果を見せるものなど、上の形に収まらないもの。次の 3 か所に書く。
+複数のツールで使う関数は、ツールのファイルから export せず、`src/lib/` に置く。文字ツールのファイルは `tool` だけを export し、ほかの文字ツールのファイルを import しない（`src/rules.test.ts` が確かめる）。今ある共有の関数は次のとおり。
+
+| 置き場 | 中身 |
+|---|---|
+| `src/lib/text/text.ts` | 行に分ける `splitLines`、行番号を並べる `listNumbers`、`U+3042` の形にする `codePointLabel` |
+| `src/lib/sjis/sjis.ts` | 1 文字を Shift_JIS（CP932）にした姿 `sjisOf`、バイト数 `sjisByteLength` |
+| `src/lib/date/date.ts` | 暦の計算。年月日 `Ymd` と 1970-01-01 からの日数の行き来、曜日、西暦の書き方。Date を使わないので、タイムゾーンに左右されない |
+| `src/lib/date/wareki.ts` | 元号の変換と、西暦か和暦の日付を読む `parseDate` |
+
+**専用の画面を持つツール**は、ファイルを読むもの、入力が 2 つあるもの、結果の表を絞り込んだり選んだりするものなど、上の形に収まらないもの。次の 3 か所に書く。
 
 1. `src/lib/<slug>/` に処理とテスト。
 2. `src/tools/custom/<Name>Tool.astro` に画面。ページの外枠と見出しは書かない（`ToolPage.astro` が出す）。入口ページの設定は `preset` で受け取る。
@@ -72,11 +89,13 @@ Excel で書かれた設計書と帳票の見た目に合わせる。日本の�
 | ファイルを選ぶ枠 | `<FileDrop id="drop" note="…" accept="…" />` と、`wireFileDrop`（`src/lib/ui.ts`） |
 | 見出しと説明 | `ToolPage.astro` が出すので、ツールの側では書かない |
 | 一覧の表 | `<table class="sheet-table">`。見出しの行は薄い青になる |
-| 入力欄 | `<div class="field">` の中に `<label>` と入力。補足は `<p class="field-note">`。チェックボックスの組は `<fieldset class="field">` と `<legend>` |
+| 結果の表 | `<div class="table-scroll" tabindex="0">` で `.sheet-table` を囲む。枠の中で縦と横にスクロールし、見出しの行は上に残る。値のセルは等幅で、数字も右に寄せない。表の上の見出しは `<p class="table-title">`。行が多いときは先頭だけを出し、「先頭の 2,000 行を表示しています。コピーと保存は全部です」のように知らせる |
+| 入力欄 | `<div class="field">` の中に `<label>` と入力。補足は `<p class="field-note">`。チェックボックスの組は `<fieldset class="field">` と `<legend>`。日付は `<input type="date">`（薄い黄色になる） |
 | 入力欄を横に並べる | `<div class="row">` |
 | 項目と値の一覧 | `<dl class="facts">` |
 | 中身の表示 | `<pre class="preview">`。等幅で、長いときはスクロールする |
 | 注意や失敗の知らせ | `<p class="message">` または `<div class="message">`。失敗は `role="alert"`、注意は `role="status"` |
+| 説明やまとめ（備考） | `<div class="notice">` の中に `<p>` か `<ul>`。設計書の「備考」の欄の形で、左に薄い青の「備考」のセルが付く。赤は使わない。失敗や注意には使わない |
 | 主な操作のボタン | `<button class="primary">`。1 画面に 1 つだけ。ほかのボタンは素の `<button>` |
 | 等幅の文字 | `class="mono"` |
 
