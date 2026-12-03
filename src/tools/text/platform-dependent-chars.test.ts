@@ -110,6 +110,11 @@ describe('置き換え', () => {
     expect(find('①', { output: 'replace' }).notes?.[0]).toBe('1 か所見つかりました（NEC 特殊文字 1）。');
   });
 
+  it('円記号 ¥（U+00A5）には、全角の ￥（U+FFE5）を候補に出す', () => {
+    expect(rows('¥1,000').map((r) => [r[2], r[3], r[4], r[5]])).toEqual([['¥', 'U+00A5', 'Shift_JIS で表せない文字', '￥']]);
+    expect(replace('¥1,000')).toBe('￥1,000');
+  });
+
   it('㍻ や ㌔ のような組文字は、読める言葉に置き換える', () => {
     expect(replace('㍻元年 ㌔')).toBe('平成元年 キロ');
   });

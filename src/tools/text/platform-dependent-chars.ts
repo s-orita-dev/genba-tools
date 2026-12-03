@@ -33,6 +33,8 @@ const REPLACEMENTS: Readonly<Record<string, string>> = {
   // IBM 拡張の漢字は、よく使う異体字だけ候補を持つ。ほかは人が決める。
   '髙': '高', '﨑': '崎', '德': '徳', '𠮷': '吉',
   '￤': '|', '＇': "'", '＂': '"',
+  // 半角の円記号 ¥（U+00A5）は CP932 に無い。Windows で円記号として見えるのは全角の ￥。
+  '¥': '￥',
 };
 
 function candidateFor(char: string): string {
