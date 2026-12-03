@@ -1,5 +1,6 @@
-import { optBoolean, optNumber, optString, type OptionValues, type TextResult, type TextTool } from '../types';
-import { civilFromDays, daysFromCivil, daysInMonth, formatSeireki, isValidYmd, parseDate, weekdayOf, type Ymd } from './wareki';
+import { optBoolean, optNumber, optString, tableResult, type OptionValues, type TextResult, type TextTool } from '../types';
+import { civilFromDays, daysFromCivil, daysInMonth, formatSeireki, isValidYmd, weekdayName, type Ymd } from '../../lib/date/date';
+import { parseDate } from '../../lib/date/wareki';
 
 // 月を足した先に同じ日が無いとき（1/31 の 1 か月後など）は、その月の末日にする。Excel の EDATE と同じ。
 function addMonths(date: Ymd, months: number): { value: Ymd; clamped: boolean } {
@@ -45,7 +46,7 @@ function formatSpan(s: Span): string[] {
   ];
 }
 
-const showDate = (date: Ymd) => `${formatSeireki(date)}（${weekdayOf(date)}）`;
+const showDate = (date: Ymd) => `${formatSeireki(date)}（${weekdayName(date)}）`;
 
 /** 1 行に書かれた 2 つの日付を分ける。「〜」「~」「から」「,」、タブ、空白で区切れる。 */
 function splitPair(line: string): [string, string] | undefined {
@@ -57,7 +58,10 @@ function splitPair(line: string): [string, string] | undefined {
   return undefined;
 }
 
-type LineResult = { ok: true; cells: string[]; note?: string } | { ok: false; message: string };
+/** warnings は読み替えたこと（改元後の日付、月末に寄せた日）、notes は出し方の説明。 */
+type LineResult = { ok: true; cells: string[]; warnings: string[]; notes: string[] } | { ok: false; message: string };
+
+const defined = (values: readonly (string | undefined)[]) => values.filter((v): v is string => v !== undefined);
 
 function diffLine(line: string, inclusive: boolean): LineResult {
   const pair = splitPair(line);
@@ -72,10 +76,9 @@ function diffLine(line: string, inclusive: boolean): LineResult {
   const reversed = daysFromCivil(to.value) < daysFromCivil(from.value);
   const end = inclusive ? addDays(to.value, reversed ? -1 : 1) : to.value;
   const s = span(from.value, end);
-  const notes = [from.note, to.note];
-  if (s.sign === -1) notes.push('終了日が開始日より前なので、日数はマイナスで、ほかの列は「前」を付けて出しています。');
-  const note = notes.filter((n) => n !== undefined).join(' ');
-  return { ok: true, cells: [formatSeireki(from.value), formatSeireki(to.value), ...formatSpan(s)], note: note || undefined };
+  const notes = s.sign === -1 ? ['終了日が開始日より前なので、日数はマイナスで、ほかの列は「前」を付けて出しています。'] : [];
+  const cells = [formatSeireki(from.value), formatSeireki(to.value), ...formatSpan(s)];
+  return { ok: true, cells, warnings: defined([from.note, to.note]), notes };
 }
 
 type Unit = 'day' | 'week' | 'month' | 'year';
@@ -97,7 +100,7 @@ function addLine(line: string, amount: number, unit: Unit): LineResult {
     }
   }
   if (!isValidYmd(result)) return { ok: false, message: '結果が 1 年から 9999 年の範囲を超えます。' };
-  return { ok: true, cells: [showDate(date.value), showDate(result)], note };
+  return { ok: true, cells: [showDate(date.value), showDate(result)], warnings: defined([note]), notes: [] };
 }
 
 function run(input: string, options: OptionValues): TextResult {
@@ -112,21 +115,24 @@ function run(input: string, options: OptionValues): TextResult {
   const label = amount >= 0 ? `${amount}${UNIT_LABEL[unit]}後` : `${-amount}${UNIT_LABEL[unit]}前`;
   const header =
     mode === 'add' ? ['元の日付', label] : ['開始日', inclusive ? '終了日（含む）' : '終了日', '日数', '週と日', '月と日', '年と月と日'];
-  const rows: string[] = [header.join('\t')];
+  const rows: string[][] = [];
+  const warnings: string[] = [];
   const notes: string[] = [];
   input.split(/\r?\n/).forEach((line, i) => {
     if (line.trim() === '') return;
+    const at = (text: string) => `${i + 1} 行目: ${text}`;
     const result = mode === 'add' ? addLine(line, amount, unit) : diffLine(line, inclusive);
     if (result.ok) {
-      rows.push(result.cells.join('\t'));
-      if (result.note) notes.push(`${i + 1} 行目: ${result.note}`);
+      rows.push(result.cells);
+      warnings.push(...result.warnings.map(at));
+      notes.push(...result.notes.map(at));
     } else {
-      rows.push(`${line.trim()}\t（読めません）`);
-      notes.push(`${i + 1} 行目: ${result.message}`);
+      rows.push([line.trim(), '（読めません）']);
+      warnings.push(at(result.message));
     }
   });
-  if (rows.length === 1) return { ok: true, output: '', notes };
-  return { ok: true, output: rows.join('\n'), notes };
+  if (rows.length === 0) return { ok: true, output: '', warnings, notes };
+  return tableResult([{ columns: header, rows }], { warnings, notes });
 }
 
 export const tool: TextTool = {
@@ -147,11 +153,19 @@ export const tool: TextTool = {
       ],
       default: 'diff',
     },
-    { kind: 'number', id: 'amount', label: '足す数', default: 1, note: '「日付に足す・引く」のときに使います。前の日付はマイナスで入れます。' },
+    {
+      kind: 'number',
+      id: 'amount',
+      label: '足す数',
+      default: 1,
+      note: '「日付に足す・引く」のときに使います。前の日付はマイナスで入れます。',
+      showWhen: { id: 'mode', equals: 'add' },
+    },
     {
       kind: 'select',
       id: 'unit',
       label: '足す単位',
+      showWhen: { id: 'mode', equals: 'add' },
       choices: [
         { value: 'day', label: '日' },
         { value: 'week', label: '週' },
@@ -160,7 +174,13 @@ export const tool: TextTool = {
       ],
       default: 'month',
     },
-    { kind: 'checkbox', id: 'inclusive', label: '差に初日と最終日の両方を含める（4/1〜4/30 を 30 日と数える）', default: false },
+    {
+      kind: 'checkbox',
+      id: 'inclusive',
+      label: '差に初日と最終日の両方を含める（4/1〜4/30 を 30 日と数える）',
+      default: false,
+      showWhen: { id: 'mode', equals: 'diff' },
+    },
   ],
   output: { label: '計算した結果（タブ区切り）', fileName: 'date-diff.tsv' },
   run,

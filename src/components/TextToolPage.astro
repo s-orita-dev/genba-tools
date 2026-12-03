@@ -1,6 +1,6 @@
 ---
 // 文字ツール（TextTool）の共通の画面。定義から入力欄と設定を作る。動きは src/lib/text-tool-client.ts。
-import { defaultOptions, type OptionValues, type TextTool } from '../tools/types';
+import { defaultOptions, isOptionShown, type OptionDef, type OptionValues, type TextTool } from '../tools/types';
 
 interface Props {
   tool: TextTool;
@@ -12,6 +12,8 @@ const { tool, preset } = Astro.props;
 const initial = { ...defaultOptions(tool.options), ...preset };
 const checkboxes = tool.options.filter((o) => o.kind === 'checkbox');
 const others = tool.options.filter((o) => o.kind !== 'checkbox');
+// showWhen の設定は、最初の値で出すか決めておく。読み込みの直後に表示が動かないようにするため。
+const hidden = (o: OptionDef) => !isOptionShown(o, initial);
 ---
 
 <div id="text-tool" data-slug={tool.slug}>
@@ -27,9 +29,9 @@ const others = tool.options.filter((o) => o.kind !== 'checkbox');
 
   {
     others.length > 0 && (
-      <div class="row">
+      <div class="row" data-option-group hidden={others.every(hidden)}>
         {others.map((o) => (
-          <div class="field">
+          <div class="field" data-option={o.id} hidden={hidden(o)}>
             <label for={`opt-${o.id}`}>{o.label}</label>
             {o.kind === 'select' && (
               <select id={`opt-${o.id}`}>
@@ -43,6 +45,7 @@ const others = tool.options.filter((o) => o.kind !== 'checkbox');
             {o.kind === 'text' && (
               <input type="text" id={`opt-${o.id}`} value={String(initial[o.id])} placeholder={o.placeholder} />
             )}
+            {o.kind === 'date' && <input type="date" id={`opt-${o.id}`} value={String(initial[o.id])} />}
             {o.kind === 'number' && (
               <input type="number" id={`opt-${o.id}`} value={String(initial[o.id])} min={o.min} max={o.max} />
             )}
@@ -55,9 +58,9 @@ const others = tool.options.filter((o) => o.kind !== 'checkbox');
 
   {
     checkboxes.length > 0 && (
-      <div class="field checks">
+      <div class="field checks" data-option-group hidden={checkboxes.every(hidden)}>
         {checkboxes.map((o) => (
-          <label>
+          <label data-option={o.id} hidden={hidden(o)}>
             <input type="checkbox" id={`opt-${o.id}`} checked={initial[o.id] === true} />
             {o.label}
           </label>
@@ -70,8 +73,10 @@ const others = tool.options.filter((o) => o.kind !== 'checkbox');
 
   <section id="tt-result" hidden>
     <h2>{tool.output.label}</h2>
-    <div class="message" id="tt-notes" role="status" hidden><ul></ul></div>
+    <div class="message" id="tt-warnings" role="status" hidden><ul></ul></div>
+    <div class="notice" id="tt-notes" hidden><ul></ul></div>
     <pre class="preview" id="tt-output" tabindex="0" aria-label={tool.output.label}></pre>
+    <div id="tt-tables" hidden></div>
     <p class="field-note" id="tt-truncated" hidden></p>
     <div class="actions">
       <button type="button" class="primary" id="tt-copy">結果をコピー</button>

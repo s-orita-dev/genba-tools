@@ -180,7 +180,7 @@ const { preset } = Astro.props;
     type Calendar,
     type ExcludedDay,
   } from '../../lib/business-days/business-days';
-  import { WEEKDAY_NAMES, formatIso, formatJapanese, parseDate, toSerial, weekdayOf, type DaySerial } from '../../lib/business-days/date';
+  import { WEEKDAY_NAMES, formatIso, formatJapanese, parseSeirekiSerial, toSerial, weekdayOf, type DaySerial } from '../../lib/date/date';
   import { holidaysOf, isSupportedYear, FIRST_YEAR, LAST_YEAR } from '../../lib/business-days/holidays';
   import { copyText, el } from '../../lib/ui';
 
@@ -233,7 +233,7 @@ const { preset } = Astro.props;
 
   function readDate(input: HTMLInputElement, label: string): DaySerial | string {
     if (input.value === '') return `${label}を入れてください。`;
-    const serial = parseDate(input.value);
+    const serial = parseSeirekiSerial(input.value);
     return serial === null ? `${label}を日付として読めませんでした。` : serial;
   }
 

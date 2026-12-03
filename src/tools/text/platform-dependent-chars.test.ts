@@ -95,9 +95,9 @@ describe('見つける文字', () => {
   });
 
   it('見つけた数を種類ごとに知らせ、候補の無いものを知らせる', () => {
-    const { notes } = find('①②😀');
+    const { notes, warnings } = find('①②😀');
     expect(notes?.[0]).toBe('3 か所見つかりました（NEC 特殊文字 2、Shift_JIS で表せない文字 1）。列は、行の先頭からの文字数です。');
-    expect(notes?.[1]).toContain('候補が無いものが 1 か所');
+    expect(warnings?.[0]).toContain('候補が無いものが 1 か所');
   });
 });
 
@@ -155,6 +155,6 @@ describe('境界', () => {
     const result = find(input);
     find(input, { output: 'replace' });
     expect(performance.now() - started).toBeLessThan(5000);
-    expect(result.notes).toContain('先頭の 10000 か所だけを表にしています。');
+    expect(result.warnings).toContain('先頭の 10000 か所だけを表にしています。');
   });
 });

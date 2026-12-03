@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultOptions, type OptionValues, type TextResult } from '../types';
-import { sjisByteLength, sjisOf, tool } from './sjis-byte-count';
+import { tool } from './sjis-byte-count';
 
 function count(input: string, overrides: OptionValues = {}): Extract<TextResult, { ok: true }> {
   const result = tool.run(input, { ...defaultOptions(tool.options), ...overrides });
@@ -11,14 +11,6 @@ function count(input: string, overrides: OptionValues = {}): Extract<TextResult,
 const rows = (output: string) => output.split('\n').slice(1).map((row) => row.split('\t'));
 
 describe('バイト数', () => {
-  it('全角は 2 バイト、半角の英数字と半角カタカナは 1 バイトで数える', () => {
-    expect(sjisByteLength('aｱあ漢')).toBe(6);
-  });
-
-  it('NEC と IBM の拡張文字も 2 バイトで数える', () => {
-    expect(sjisByteLength('①Ⅰ㈱髙﨑')).toBe(10);
-  });
-
   it('行ごとのバイト数と内容を、表の形で出す', () => {
     const { output } = count('abc\nあいう');
     expect(output.split('\n')[0]).toBe('行\tバイト数\t上限との差\t内容');
@@ -46,7 +38,7 @@ describe('上限', () => {
   it('上限を超えた行を知らせ、差を出す', () => {
     const result = count('12345\nあいう\nabc', { limit: 5 });
     expect(rows(result.output).map((r) => r[2])).toEqual(['0', '1', '-2']);
-    expect(result.notes).toContain('上限の 5 バイトを超えた行が 1 行あります（2 行目）。');
+    expect(result.warnings).toContain('上限の 5 バイトを超えた行が 1 行あります（2 行目）。');
   });
 
   it('超えた行だけを出せる', () => {
@@ -67,22 +59,18 @@ describe('Shift_JIS で表せない文字', () => {
   it('表せない文字は、文字と行を知らせ、「?」の 1 バイトで数える', () => {
     const result = count('a😀\n鷗外');
     expect(rows(result.output).map((r) => r[1])).toEqual(['2', '3']);
-    const note = result.notes?.find((n) => n.includes('表せない'));
+    const note = result.warnings?.find((n) => n.includes('表せない'));
     expect(note).toContain('😀（U+1F600、1 行目）');
     expect(note).toContain('鷗（U+9DD7、2 行目）');
   });
 
   it('波ダッシュのように、別の文字に置き換わるものを知らせる', () => {
-    expect(count('10〜20').notes?.join('\n')).toContain('〜（U+301C）→ ～（U+FF5E）');
+    expect(count('10〜20').warnings?.join('\n')).toContain('〜（U+301C）→ ～（U+FF5E）');
   });
 
   it('表せる文字だけなら、注意を出さない', () => {
     expect(count('あいう①').notes).toHaveLength(1);
-  });
-
-  it('サロゲートペアは 1 文字として扱う', () => {
-    expect(sjisOf('😀').status).toBe('missing');
-    expect(sjisByteLength('😀')).toBe(1);
+    expect(count('あいう①').warnings).toEqual([]);
   });
 });
 

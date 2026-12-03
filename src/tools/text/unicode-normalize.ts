@@ -46,13 +46,15 @@ function run(input: string, options: OptionValues): TextResult {
 
   const output = normalizeText(input, form, keepCompat);
   const compat = changingCompatChars(input, form);
-  const compatNotes =
-    compat.length === 0 ? []
-    : keepCompat ? [`互換漢字（人名・地名の異体字）は変えずに残しました: ${listed(compat)}`]
-    : [`互換漢字（人名・地名の異体字）が別の字に変わりました: ${listed(compat.map((c) => change(c, c.normalize(form))))}`];
+  // 互換漢字を残したことは説明、別の字に変わったことは注意として出す。人名・地名の字が変わると困るため。
+  const compatNotes = compat.length > 0 && keepCompat ? [`互換漢字（人名・地名の異体字）は変えずに残しました: ${listed(compat)}`] : [];
+  const warnings =
+    compat.length > 0 && !keepCompat
+      ? [`互換漢字（人名・地名の異体字）が別の字に変わりました: ${listed(compat.map((c) => change(c, c.normalize(form))))}`]
+      : [];
 
   if (output === input) {
-    return { ok: true, output, notes: [`変わった文字はありません。すでに ${form} の形です。`, ...compatNotes] };
+    return { ok: true, output, warnings, notes: [`変わった文字はありません。すでに ${form} の形です。`, ...compatNotes] };
   }
 
   // 見た目の 1 文字（書記素）ごとに比べて、変わった数を数える。変わった字の例も、種類ごとに 1 つずつ出す。
@@ -72,9 +74,9 @@ function run(input: string, options: OptionValues): TextResult {
     ...compatNotes,
   ];
   if (form === 'NFKC' || form === 'NFKD') {
-    notes.push('NFKC・NFKD は、①を 1 に、㈱を (株) に、全角英数を半角にするなど、見た目の違う文字にも変えます。元に戻せないので、検索や比べるための用途に使ってください。');
+    warnings.push('NFKC・NFKD は、①を 1 に、㈱を (株) に、全角英数を半角にするなど、見た目の違う文字にも変えます。元に戻せないので、検索や比べるための用途に使ってください。');
   }
-  return { ok: true, output, notes };
+  return { ok: true, output, warnings, notes };
 }
 
 export const tool: TextTool = {

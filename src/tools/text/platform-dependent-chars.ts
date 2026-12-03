@@ -1,5 +1,6 @@
-import { optBoolean, optString, type OptionValues, type TextResult, type TextTool } from '../types';
-import { codePointLabel, sjisOf, splitLines } from './sjis-byte-count';
+import { optBoolean, optString, tableResult, type OptionValues, type TextResult, type TextTool } from '../types';
+import { sjisOf } from '../../lib/sjis/sjis';
+import { codePointLabel, splitLines } from '../../lib/text/text';
 
 type Kind = 'nec' | 'ibm' | 'wave' | 'missing' | 'hankaku';
 
@@ -103,7 +104,7 @@ function run(input: string, options: OptionValues): TextResult {
   const finder: Finder = { kinds, swapped, accepted };
   const replace = optString(options, 'output') === 'replace';
 
-  const rows = ['行\t列\t文字\tコードポイント\t種類\t置き換えの候補'];
+  const rows: string[][] = [];
   const replaced: string[] = [];
   const counts = new Map<Kind, number>();
   let found = 0;
@@ -128,8 +129,8 @@ function run(input: string, options: OptionValues): TextResult {
         const composed = mark ? `${out.at(-1) ?? ''}${mark}`.normalize('NFC') : '';
         if (composed.length === 1) out[out.length - 1] = composed;
         else out.push(hit.candidate || char);
-      } else if (rows.length <= MAX_ROWS) {
-        rows.push(`${index + 1}\t${column}\t${char}\t${codePointLabel(char)}\t${KIND_LABEL[hit.kind]}\t${hit.candidate}`);
+      } else if (rows.length < MAX_ROWS) {
+        rows.push([String(index + 1), String(column), char, codePointLabel(char), KIND_LABEL[hit.kind], hit.candidate]);
       }
     }
     if (replace) replaced.push(out.join(''));
@@ -141,15 +142,17 @@ function run(input: string, options: OptionValues): TextResult {
   const breakdown = [...counts].map(([kind, n]) => `${KIND_LABEL[kind]} ${n}`).join('、');
   const columnNote = replace ? '' : '列は、行の先頭からの文字数です。';
   const notes = [`${found} か所見つかりました（${breakdown}）。${columnNote}`];
-  if (!replace && found > MAX_ROWS) notes.push(`先頭の ${MAX_ROWS} か所だけを表にしています。`);
+  const warnings: string[] = [];
+  if (!replace && found > MAX_ROWS) warnings.push(`先頭の ${MAX_ROWS} か所だけを表にしています。`);
   if (unresolved > 0) {
-    notes.push(
+    warnings.push(
       replace
         ? `置き換えの候補が無い ${unresolved} か所は、元の文字のまま残しました。`
         : `置き換えの候補が無いものが ${unresolved} か所あります。別の書き方に直してください。`,
     );
   }
-  return { ok: true, output: replace ? replaced.join('\n') : rows.join('\n'), notes };
+  if (replace) return { ok: true, output: replaced.join('\n'), warnings, notes };
+  return tableResult([{ columns: ['行', '列', '文字', 'コードポイント', '種類', '置き換えの候補'], rows }], { warnings, notes });
 }
 
 export const tool: TextTool = {

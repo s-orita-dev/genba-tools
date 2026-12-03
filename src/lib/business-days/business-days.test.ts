@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { addBusinessDays, countBusinessDays, parseCompanyHolidays, type Calendar } from './business-days';
-import { formatIso, formatJapanese, parseDate, toSerial, weekdayOf } from './date';
+import { formatIso, formatJapanese, parseSeirekiSerial, toSerial, weekdayOf } from '../date/date';
 
 const PLAIN: Calendar = { companyHolidays: new Map(), yearEnd: false };
 const d = (iso: string): number => {
-  const serial = parseDate(iso);
+  const serial = parseSeirekiSerial(iso);
   if (serial === null) throw new Error(`テストの日付の誤り: ${iso}`);
   return serial;
 };
@@ -23,9 +23,9 @@ describe('date', () => {
     expect(formatIso(d('2026/5/6'))).toBe('2026-05-06');
     expect(formatIso(d('２０２６年５月６日'))).toBe('2026-05-06');
     expect(formatIso(d('2024-02-29'))).toBe('2024-02-29');
-    expect(parseDate('2025-02-29')).toBeNull();
-    expect(parseDate('2026-13-01')).toBeNull();
-    expect(parseDate('5/6')).toBeNull();
+    expect(parseSeirekiSerial('2025-02-29')).toBeNull();
+    expect(parseSeirekiSerial('2026-13-01')).toBeNull();
+    expect(parseSeirekiSerial('5/6')).toBeNull();
   });
 
   it('曜日を求め、日本語で書く', () => {

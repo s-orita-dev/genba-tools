@@ -1,4 +1,4 @@
-import { optString, type OptionValues, type TextResult, type TextTool } from '../types';
+import { optString, tableResult, type OptionValues, type TextResult, type TextTable, type TextTool } from '../types';
 
 // 金額は円の整数を BigInt で持つ。税額は「金額 × 税率 ÷ 100」の割り算を整数のまま丸めるので、
 // 浮動小数の誤差（1000 × 1.1 = 1100.0000000000002 など）が出ない。とても大きい金額でも桁が落ちない。
@@ -65,8 +65,9 @@ function run(input: string, options: OptionValues): TextResult {
   const rounding = optString(options, 'rounding') as Rounding;
   const defaultRate = BigInt(optString(options, 'rate'));
 
-  const header = ['明細', '税率', '税抜', '消費税', '税込'].join('\t');
-  const rows = [header];
+  const columns = ['明細', '税率', '税抜', '消費税', '税込'];
+  const rows: string[][] = [];
+  const warnings: string[] = [];
   const notes: string[] = [];
   const items: { rate: bigint; amount: bigint; result: Amounts }[] = [];
 
@@ -74,15 +75,16 @@ function run(input: string, options: OptionValues): TextResult {
     if (line.trim() === '') return;
     const parsed = parseLine(line, defaultRate);
     if (!parsed.ok) {
-      notes.push(`${i + 1} 行目: ${parsed.message}`);
-      rows.push(`${line.trim()}\t（読めません）`);
+      warnings.push(`${i + 1} 行目: ${parsed.message}`);
+      rows.push([line.trim(), '（読めません）']);
       return;
     }
     const result = compute(parsed.amount, parsed.rate, direction, rounding);
     items.push({ rate: parsed.rate, amount: parsed.amount, result });
-    rows.push([line.trim(), `${parsed.rate}%`, yen(result.excluded), yen(result.tax), yen(result.included)].join('\t'));
+    rows.push([line.trim(), `${parsed.rate}%`, yen(result.excluded), yen(result.tax), yen(result.included)]);
   });
-  if (rows.length === 1) return { ok: true, output: '', notes };
+  if (rows.length === 0) return { ok: true, output: '', warnings, notes };
+  const tables: TextTable[] = [{ title: '明細', columns, rows }];
 
   notes.push(`端数は${ROUNDING_LABEL[rounding]}にしています。`);
   if (items.some((item) => item.amount < 0n)) notes.push('マイナスの金額（値引きや返品）は、絶対値で丸めています。');
@@ -90,8 +92,8 @@ function run(input: string, options: OptionValues): TextResult {
   if (items.length >= 2) {
     // 明細ごとに丸めた税額の合計と、税率ごとに金額を合計してから 1 回だけ丸めた税額（インボイス制度の計算）を並べる。
     const rates = [...new Set(items.map((item) => item.rate))].sort((a, b) => Number(b - a));
-    const perLine: string[] = [];
-    const perRate: string[] = [];
+    const perLine: string[][] = [];
+    const perRate: string[][] = [];
     const differences: string[] = [];
     for (const rate of rates) {
       const group = items.filter((item) => item.rate === rate);
@@ -101,19 +103,20 @@ function run(input: string, options: OptionValues): TextResult {
         included: sum(group.map((g) => g.result.included)),
       };
       const rateTotal = compute(sum(group.map((g) => g.amount)), rate, direction, rounding);
-      perLine.push(['明細ごとに丸めた合計', `${rate}%`, yen(lineTotal.excluded), yen(lineTotal.tax), yen(lineTotal.included)].join('\t'));
-      perRate.push(['税率ごとにまとめて丸めた合計', `${rate}%`, yen(rateTotal.excluded), yen(rateTotal.tax), yen(rateTotal.included)].join('\t'));
+      perLine.push(['明細ごとに丸めた合計', `${rate}%`, yen(lineTotal.excluded), yen(lineTotal.tax), yen(lineTotal.included)]);
+      perRate.push(['税率ごとにまとめて丸めた合計', `${rate}%`, yen(rateTotal.excluded), yen(rateTotal.tax), yen(rateTotal.included)]);
       const diff = lineTotal.tax - rateTotal.tax;
       if (diff !== 0n) differences.push(`${rate}% の分で ${yen(diff < 0n ? -diff : diff)} 円${diff > 0n ? '多く' : '少なく'}`);
     }
-    rows.push('', ...perLine, ...perRate);
+    // 合計の表は明細の表と同じ列なので、コピーする文字には見出しの行を繰り返さない。
+    tables.push({ title: '合計', columns, rows: [...perLine, ...perRate], columnsInOutput: false });
     notes.push(
       differences.length === 0
         ? '明細ごとに丸めても、税率ごとにまとめて丸めても、消費税の合計は同じです。'
         : `明細ごとに丸めると、税率ごとにまとめて丸めた場合より、消費税が ${differences.join('、')}なります。インボイス制度では、税率ごとにまとめて 1 回だけ丸めます。`,
     );
   }
-  return { ok: true, output: rows.join('\n'), notes };
+  return tableResult(tables, { warnings, notes });
 }
 
 export const tool: TextTool = {

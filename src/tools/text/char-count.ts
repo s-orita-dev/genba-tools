@@ -1,5 +1,6 @@
-import { optBoolean, optString, type OptionValues, type TextResult, type TextTool } from '../types';
-import { sjisByteLength, sjisOf, splitLines } from './sjis-byte-count';
+import { optBoolean, optString, tableResult, type OptionValues, type TextResult, type TextTable, type TextTool } from '../types';
+import { sjisByteLength, sjisOf } from '../../lib/sjis/sjis';
+import { splitLines } from '../../lib/text/text';
 
 const segmenter = new Intl.Segmenter('ja', { granularity: 'grapheme' });
 const ASCII_ONLY = /^[\x00-\x7f]*$/;
@@ -68,27 +69,35 @@ function run(input: string, options: OptionValues): TextResult {
   const newlines = (input.match(/\r\n|\n|\r/g) ?? []).length;
   const label = NEWLINE_LABEL[newline];
 
-  const rows = [
-    '項目\t数',
-    `文字数（改行を除く）\t${sum('graphemes')}`,
-    `文字数（空白と改行を除く）\t${sum('graphemesWithoutSpace')}`,
-    `行数\t${lines.length}`,
-    `コードポイント数（改行を除く）\t${sum('codePoints')}`,
-    `UTF-16 の長さ（改行を除く）\t${sum('utf16')}`,
-    `UTF-8 のバイト数（${label}）\t${sum('utf8') + newlines * newlineBytes}`,
-    `Shift_JIS のバイト数（${label}）\t${sum('sjis') + newlines * newlineBytes}`,
+  const tables: TextTable[] = [
+    {
+      title: '全体',
+      columns: ['項目', '数'],
+      rows: [
+        ['文字数（改行を除く）', String(sum('graphemes'))],
+        ['文字数（空白と改行を除く）', String(sum('graphemesWithoutSpace'))],
+        ['行数', String(lines.length)],
+        ['コードポイント数（改行を除く）', String(sum('codePoints'))],
+        ['UTF-16 の長さ（改行を除く）', String(sum('utf16'))],
+        [`UTF-8 のバイト数（${label}）`, String(sum('utf8') + newlines * newlineBytes)],
+        [`Shift_JIS のバイト数（${label}）`, String(sum('sjis') + newlines * newlineBytes)],
+      ],
+    },
   ];
   if (perLine) {
-    rows.push('', '行\t文字数\t空白を除く文字数\tUTF-8 のバイト数\tShift_JIS のバイト数');
-    counts.forEach((c, i) => rows.push(`${i + 1}\t${c.graphemes}\t${c.graphemesWithoutSpace}\t${c.utf8}\t${c.sjis}`));
+    tables.push({
+      title: '行ごと',
+      columns: ['行', '文字数', '空白を除く文字数', 'UTF-8 のバイト数', 'Shift_JIS のバイト数'],
+      rows: counts.map((c, i) => [String(i + 1), String(c.graphemes), String(c.graphemesWithoutSpace), String(c.utf8), String(c.sjis)]),
+    });
   }
   const notes = [
     '文字数は見た目の 1 文字で数えます（「が」を濁点で分けて書いた字や、家族の絵文字も 1 文字）。JavaScript や Java の length は UTF-16 の長さ、Python の len はコードポイント数と同じです。',
   ];
-  if ([...new Set(input)].some((char) => sjisOf(char).status === 'missing')) {
-    notes.push('Shift_JIS で表せない文字は、「?」の 1 バイトとして数えています。');
-  }
-  return { ok: true, output: rows.join('\n'), notes };
+  const warnings = [...new Set(input)].some((char) => sjisOf(char).status === 'missing')
+    ? ['Shift_JIS で表せない文字は、「?」の 1 バイトとして数えています。']
+    : [];
+  return tableResult(tables, { warnings, notes });
 }
 
 export const tool: TextTool = {

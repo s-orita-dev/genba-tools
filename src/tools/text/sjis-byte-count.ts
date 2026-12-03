@@ -1,68 +1,6 @@
-import Encoding from 'encoding-japanese';
-import { optBoolean, optNumber, type OptionValues, type TextResult, type TextTool } from '../types';
-
-/**
- * 1 文字を Shift_JIS（CP932）にしたときの姿。
- * - ok: そのまま表せる
- * - altered: 表せるが、読み戻すと別の文字になる（「〜」U+301C が「～」U+FF5E になるなど）
- * - missing: 表せない。変換すると「?」の 1 バイトになる
- */
-export interface SjisChar {
-  bytes: readonly number[];
-  status: 'ok' | 'altered' | 'missing';
-  /** 読み戻したときの文字。status が ok なら元の文字と同じ。 */
-  becomes: string;
-}
-
-// 同じ文字を何度も変換しないように覚えておく。10 万行の入力でも、文字の種類は限られる。
-const cache = new Map<string, SjisChar>();
-
-/** 1 文字（コードポイント 1 つ）を Shift_JIS（CP932）にする。ほかの文字ツールからも使う。 */
-export function sjisOf(char: string): SjisChar {
-  const code = char.codePointAt(0) ?? 0;
-  // ASCII と半角カタカナは計算で決まる。大半の文字はここで済む。
-  if (code < 0x80) return { bytes: [code], status: 'ok', becomes: char };
-  if (code >= 0xff61 && code <= 0xff9f) return { bytes: [code - 0xfec0], status: 'ok', becomes: char };
-  const known = cache.get(char);
-  if (known) return known;
-  const bytes = Encoding.convert(Encoding.stringToCode(char), { to: 'SJIS', from: 'UNICODE', type: 'array' });
-  const becomes = Encoding.codeToString(Encoding.convert(bytes, { to: 'UNICODE', from: 'SJIS', type: 'array' }));
-  // 表せない文字は、ライブラリが「?」（0x3F）に置き換える。
-  const status = becomes === char ? 'ok' : bytes.length === 1 && bytes[0] === 0x3f ? 'missing' : 'altered';
-  const result: SjisChar = { bytes, status, becomes };
-  cache.set(char, result);
-  return result;
-}
-
-/** 文章を Shift_JIS にしたときのバイト数。表せない文字は「?」の 1 バイトで数える。 */
-export function sjisByteLength(text: string): number {
-  let total = 0;
-  for (const char of text) total += sjisOf(char).bytes.length;
-  return total;
-}
-
-export function codePointLabel(char: string): string {
-  return `U+${(char.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}`;
-}
-
-/**
- * 行に分ける。改行は CRLF・LF・CR のどれでもよい。
- * 最後が改行で終わるときの、その後ろの空の行は数えない（貼り付けた文章の多くは改行で終わるため）。
- */
-export function splitLines(text: string): string[] {
-  if (text === '') return [];
-  const lines = text.split(/\r\n|\n|\r/);
-  if (lines.at(-1) === '') lines.pop();
-  return lines;
-}
-
-const MAX_LISTED = 20;
-
-/** 「12, 15, 30 行目」のように、先頭の 20 個まで並べる。 */
-export function listNumbers(numbers: readonly number[]): string {
-  const shown = numbers.slice(0, MAX_LISTED).join(', ');
-  return numbers.length > MAX_LISTED ? `${shown} ほか ${numbers.length - MAX_LISTED} 行` : shown;
-}
+import { optBoolean, optNumber, tableResult, type OptionValues, type TextResult, type TextTool } from '../types';
+import { sjisOf, type SjisChar } from '../../lib/sjis/sjis';
+import { codePointLabel, listNumbers, splitLines } from '../../lib/text/text';
 
 function run(input: string, options: OptionValues): TextResult {
   const limit = optNumber(options, 'limit');
@@ -75,7 +13,7 @@ function run(input: string, options: OptionValues): TextResult {
   const missing = new Map<string, number[]>();
   const altered = new Map<string, SjisChar>();
   const over: number[] = [];
-  const rows = ['行\tバイト数\t上限との差\t内容'];
+  const rows: string[][] = [];
   let total = 0;
 
   lines.forEach((line, index) => {
@@ -95,30 +33,26 @@ function run(input: string, options: OptionValues): TextResult {
     total += bytes;
     const isOver = limit > 0 && bytes > limit;
     if (isOver) over.push(lineNo);
-    if (!onlyOver || isOver) rows.push(`${lineNo}\t${bytes}\t${limit > 0 ? bytes - limit : ''}\t${line}`);
+    if (!onlyOver || isOver) rows.push([String(lineNo), String(bytes), limit > 0 ? String(bytes - limit) : '', line]);
   });
 
   // 改行は、貼り付けた文章のとおりの長さで数える（CRLF は 2 バイト、LF と CR は 1 バイト）。
   const newlineBytes = (input.match(/\r\n|\n|\r/g) ?? []).reduce((sum, nl) => sum + nl.length, 0);
   const notes = [`${lines.length} 行、合計 ${total} バイトです（改行を含めると ${total + newlineBytes} バイト）。`];
-  if (limit > 0) {
-    notes.push(
-      over.length === 0
-        ? `上限の ${limit} バイトを超えた行はありません。`
-        : `上限の ${limit} バイトを超えた行が ${over.length} 行あります（${listNumbers(over)} 行目）。`,
-    );
-  }
+  const warnings: string[] = [];
+  if (limit > 0 && over.length === 0) notes.push(`上限の ${limit} バイトを超えた行はありません。`);
+  if (over.length > 0) warnings.push(`上限の ${limit} バイトを超えた行が ${over.length} 行あります（${listNumbers(over)} 行目）。`);
   if (missing.size > 0) {
     const chars = [...missing].map(([char, at]) => `${char}（${codePointLabel(char)}、${listNumbers(at)} 行目）`);
-    notes.push(
+    warnings.push(
       `Shift_JIS で表せない文字が ${missing.size} 種類あります。変換すると「?」の 1 バイトになるので、1 バイトとして数えています: ${chars.join('、')}`,
     );
   }
   if (altered.size > 0) {
     const chars = [...altered].map(([char, sjis]) => `${char}（${codePointLabel(char)}）→ ${sjis.becomes}（${codePointLabel(sjis.becomes)}）`);
-    notes.push(`Shift_JIS にすると別の文字に置き換わるものがあります: ${chars.join('、')}`);
+    warnings.push(`Shift_JIS にすると別の文字に置き換わるものがあります: ${chars.join('、')}`);
   }
-  return { ok: true, output: rows.join('\n'), notes };
+  return tableResult([{ columns: ['行', 'バイト数', '上限との差', '内容'], rows }], { warnings, notes });
 }
 
 export const tool: TextTool = {

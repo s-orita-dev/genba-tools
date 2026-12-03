@@ -21,13 +21,31 @@ interface OptionBase {
   label: string;
   /** 入力欄の下に出す補足。 */
   note?: string;
+  /**
+   * ほかの select の設定の値が合うときだけ、この設定を出す。片方の向きでしか使わない設定に付ける。
+   * 隠れている間も、値はそのまま run に渡る。
+   */
+  showWhen?: { id: string; equals: string | readonly string[] };
 }
 
 export type OptionDef =
   | (OptionBase & { kind: 'select'; choices: readonly { value: string; label: string }[]; default: string })
   | (OptionBase & { kind: 'checkbox'; default: boolean })
   | (OptionBase & { kind: 'text'; default: string; placeholder?: string })
-  | (OptionBase & { kind: 'number'; default: number; min?: number; max?: number });
+  | (OptionBase & { kind: 'number'; default: number; min?: number; max?: number })
+  /** 日付を選ぶ欄。値は YYYY-MM-DD の文字（未入力は空文字）。optString で取り出す。 */
+  | (OptionBase & { kind: 'date'; default: string });
+
+/** date の設定の値の形。YYYY-MM-DD か、未入力の空文字。 */
+export const DATE_OPTION_VALUE = /^(\d{4}-\d{2}-\d{2})?$/;
+
+/** 設定を画面に出すか。showWhen の無い設定は、いつも出す。 */
+export function isOptionShown(def: OptionDef, values: OptionValues): boolean {
+  if (!def.showWhen) return true;
+  const { id, equals } = def.showWhen;
+  const value = values[id];
+  return typeof equals === 'string' ? value === equals : equals.some((e) => e === value);
+}
 
 /** 用途別の入口ページ。同じツールを、決まった設定で開く。 */
 export interface Entry {
@@ -49,15 +67,58 @@ export interface ToolMeta {
   entries: readonly Entry[];
 }
 
+/** 結果の表。画面には表で出し、コピーと保存にはタブ区切りの文字にして出す（tablesToTsv）。 */
+export interface TextTable {
+  /** 表の上に出す見出し。コピーと保存の文字には入れない。 */
+  title?: string;
+  columns: readonly string[];
+  /** 列の数より短い行は、足りないセルを空にして出す。 */
+  rows: readonly (readonly string[])[];
+  /**
+   * コピーと保存の文字に、見出しの行（columns）を入れるか。最初は入れる。
+   * 貼り戻す先の列に合わせて、値の行だけを出すツール（元の値と並べる、など）で false にする。
+   */
+  columnsInOutput?: boolean;
+}
+
 export type TextResult =
   | {
       ok: true;
+      /** コピーと保存に使う文字。tables があるときは tableResult で表から作る。 */
       output: string;
-      /** 結果と一緒に知らせたいこと。例: 「3 文字は変換できませんでした」 */
+      /** 結果の表。あれば画面は output の代わりに表を出す。 */
+      tables?: readonly TextTable[];
+      /**
+       * 見落とすと困ること。赤い枠で出す。結果が入力の情報を失った、読めない行があった、
+       * 上限を超えて一部だけ出した、別の文字に変わった、など。例: 「3 文字は変換できずに残しました」
+       */
+      warnings?: readonly string[];
+      /** 数え方や前提の説明、件数のまとめ。備考の枠で出す。例: 「12 行を 10 行にしました」 */
       notes?: readonly string[];
     }
   /** 入力が受け付けられないとき。何が起きたかと、次にすることを書く。 */
   | { ok: false; message: string };
+
+/**
+ * 表をタブ区切りの文字にする。表ごとに見出しの行と値の行を並べ、表と表の間は空の行で区切る。
+ * Excel やテスト仕様書にそのまま貼れる形。
+ */
+export function tablesToTsv(tables: readonly TextTable[]): string {
+  return tables
+    .map((table) => {
+      const lines = table.rows.map((row) => row.join('\t'));
+      return (table.columnsInOutput === false ? lines : [table.columns.join('\t'), ...lines]).join('\n');
+    })
+    .join('\n\n');
+}
+
+/** 表を結果にする。output は表から作るので、表とコピーする文字が食い違わない。 */
+export function tableResult(
+  tables: readonly TextTable[],
+  extra: { warnings?: readonly string[]; notes?: readonly string[] } = {},
+): Extract<TextResult, { ok: true }> {
+  return { ok: true, output: tablesToTsv(tables), tables, ...extra };
+}
 
 /**
  * 文字を入れると文字が出るツール。src/tools/text/<slug>.ts に 1 つずつ置く。

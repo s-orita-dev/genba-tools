@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fromSerial, toSerial } from './date';
+import { civilFromDays, toSerial } from '../date/date';
 import { FIRST_YEAR, LAST_YEAR, holidaysOf } from './holidays';
 
 // 内閣府「国民の祝日について」の「昭和30年（1955年）から令和9年（2027年）国民の祝日（csv形式）」
@@ -33,7 +33,7 @@ const OFFICIAL: Record<number, string> = {
 function listed(year: number): string {
   return holidaysOf(year)
     .map((h) => {
-      const { month, day } = fromSerial(h.serial);
+      const { m: month, d: day } = civilFromDays(h.serial);
       return `${month}/${day} ${h.name}`;
     })
     .join('、');
@@ -52,7 +52,7 @@ describe('holidaysOf', () => {
 
   it('祝日が日曜で、次の日も祝日なら、その次の祝日でない日が振替休日になる', () => {
     // 2026 年: 5 月 3 日（日）→ 4 日・5 日は祝日 → 6 日（水）が振替休日。
-    const may = holidaysOf(2026).filter((h) => fromSerial(h.serial).month === 5);
+    const may = holidaysOf(2026).filter((h) => civilFromDays(h.serial).m === 5);
     expect(may.map((h) => h.name)).toEqual(['憲法記念日', 'みどりの日', 'こどもの日', '振替休日']);
     expect(may[3].serial).toBe(toSerial(2026, 5, 6));
   });

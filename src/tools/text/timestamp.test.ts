@@ -6,7 +6,7 @@ function convert(input: string, overrides: OptionValues = {}) {
   const result = tool.run(input, { ...defaultOptions(tool.options), ...overrides });
   if (!result.ok) throw new Error(result.message);
   const [header, ...rows] = result.output.split('\n');
-  return { header, rows: rows.map((r) => r.split('\t')), notes: result.notes ?? [] };
+  return { header, rows: rows.map((r) => r.split('\t')), warnings: result.warnings ?? [], notes: result.notes ?? [] };
 }
 
 describe('UNIX 時刻を日時に', () => {
@@ -29,10 +29,10 @@ describe('UNIX 時刻を日時に', () => {
   });
 
   it('マイクロ秒とナノ秒も桁の数で読み、ミリ秒より細かい所は切り捨てる', () => {
-    const { rows, notes } = convert('1712000000123456\n1712000000123456789');
+    const { rows, notes, warnings } = convert('1712000000123456\n1712000000123456789');
     expect(rows.map((r) => r[2])).toEqual(['1712000000123', '1712000000123']);
     expect(notes[0]).toContain('マイクロ秒');
-    expect(notes[0]).toContain('切り捨て');
+    expect(warnings[0]).toContain('切り捨て');
     expect(notes[1]).toContain('ナノ秒');
   });
 
@@ -47,9 +47,9 @@ describe('UNIX 時刻を日時に', () => {
   });
 
   it('9999 年を超える値は、単位を確かめるよう知らせる', () => {
-    const { rows, notes } = convert('99999999999999', { unit: 's' });
+    const { rows, warnings } = convert('99999999999999', { unit: 's' });
     expect(rows[0]).toEqual(['99999999999999', '（読めません）']);
-    expect(notes[0]).toContain('単位を確かめて');
+    expect(warnings[0]).toContain('単位を確かめて');
   });
 
   it('ISO 8601 の形で出す', () => {
@@ -86,11 +86,11 @@ describe('日時を UNIX 時刻に', () => {
   });
 
   it('無い日、正しくない時刻、読めない値を知らせる', () => {
-    const { rows, notes } = convert('2023-02-29 00:00:00\n2024-04-01 24:00:00\nきのう');
+    const { rows, warnings } = convert('2023-02-29 00:00:00\n2024-04-01 24:00:00\nきのう');
     expect(rows.every((r) => r[1] === '（読めません）')).toBe(true);
-    expect(notes[0]).toContain('2023年2月29日 という日はありません');
-    expect(notes[1]).toContain('時刻として正しくありません');
-    expect(notes[2]).toContain('2024-04-01 09:00:00 の形');
+    expect(warnings[0]).toContain('2023年2月29日 という日はありません');
+    expect(warnings[1]).toContain('時刻として正しくありません');
+    expect(warnings[2]).toContain('2024-04-01 09:00:00 の形');
   });
 });
 
@@ -111,5 +111,5 @@ describe('端末のタイムゾーン', () => {
 });
 
 it('空の入力は空のまま返す', () => {
-  expect(tool.run('', defaultOptions(tool.options))).toEqual({ ok: true, output: '', notes: [] });
+  expect(tool.run('', defaultOptions(tool.options))).toEqual({ ok: true, output: '', warnings: [], notes: [] });
 });

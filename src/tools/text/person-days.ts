@@ -1,4 +1,4 @@
-import { optNumber, optString, type OptionValues, type TextResult, type TextTool } from '../types';
+import { optNumber, optString, tableResult, type OptionValues, type TextResult, type TextTool } from '../types';
 
 // 工数は分数（分子と分母の BigInt）で計算する。0.1 人月 × 20 日のような計算で、
 // 浮動小数の誤差（2.0000000000000004 など）を出さないため。表示の時だけ小数第 2 位に丸める。
@@ -83,7 +83,8 @@ function run(input: string, options: OptionValues): TextResult {
   const showPeriod = peopleSetting > 1 || parsed.some((p) => p?.ok && p.people !== undefined);
 
   const header = ['入力', '人月', '人日', '時間', ...(showPeriod ? ['人数', '期間（月）', '期間（日）'] : [])];
-  const rows = [header.join('\t')];
+  const rows: string[][] = [];
+  const warnings: string[] = [];
   const notes: string[] = [];
   let rounded = false;
   const show = (value: Ratio) => {
@@ -96,8 +97,8 @@ function run(input: string, options: OptionValues): TextResult {
     if (p === undefined) return;
     const line = lines[i]?.trim() ?? '';
     if (!p.ok) {
-      notes.push(`${i + 1} 行目: ${p.message}`);
-      rows.push(`${line}\t（読めません）`);
+      warnings.push(`${i + 1} 行目: ${p.message}`);
+      rows.push([line, '（読めません）']);
       return;
     }
     const hours = p.unit === 'hour' ? p.amount : mul(p.amount, p.unit === 'day' ? hpd : hoursPerMonth);
@@ -108,13 +109,13 @@ function run(input: string, options: OptionValues): TextResult {
       const people = ratio(BigInt(p.people ?? peopleSetting), 1n);
       cells.push(String(p.people ?? peopleSetting), show(div(months, people)), show(div(days, people)));
     }
-    rows.push(cells.join('\t'));
+    rows.push(cells);
   });
 
-  if (rows.length === 1) return { ok: true, output: '', notes };
+  if (rows.length === 0) return { ok: true, output: '', warnings, notes };
   notes.push(`1 人月 = ${daysPerMonth} 人日 = ${formatRatio(hoursPerMonth).text} 時間で換算しました。`);
   if (rounded) notes.push('割り切れない値は、小数第 2 位までに四捨五入しています。');
-  return { ok: true, output: rows.join('\n'), notes };
+  return tableResult([{ columns: header, rows }], { warnings, notes });
 }
 
 export const tool: TextTool = {

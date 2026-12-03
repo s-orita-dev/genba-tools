@@ -1,5 +1,5 @@
-import { optString, type OptionValues, type TextResult, type TextTool } from '../types';
-import { civilFromDays, daysFromCivil, isValidYmd } from './wareki';
+import { optString, tableResult, type OptionValues, type TextResult, type TextTool } from '../types';
+import { civilFromDays, daysFromCivil, isValidYmd } from '../../lib/date/date';
 
 // 日時は「1970-01-01T00:00:00Z からのミリ秒」の整数で持ち、年月日は暦の計算で出す。
 // Date を使わないので、実行する端末のタイムゾーンに左右されない。
@@ -47,7 +47,8 @@ function formatSeconds(ms: number): string {
   return `${ms < 0 ? '-' : ''}${Math.floor(abs / 1000)}.${pad(abs % 1000, 3)}`;
 }
 
-type Parsed = { ok: true; ms: number; note?: string } | { ok: false; message: string };
+/** note は読み方の説明（桁の数で決めた単位）、warning は表示で落とした部分。 */
+type Parsed = { ok: true; ms: number; note?: string; warning?: string } | { ok: false; message: string };
 
 const NUMBER = /^([+-]?)(\d+)(?:\.(\d+))?$/;
 
@@ -75,10 +76,12 @@ function parseEpoch(text: string, unitSetting: string): Parsed | undefined {
   if (msBig < BigInt(MIN_MS) || msBig > BigInt(MAX_MS)) {
     return { ok: false, message: `${UNIT_LABEL[unit]}として読むと、西暦 1 年から 9999 年の範囲を超えます。単位を確かめてください。` };
   }
-  const notes: string[] = [];
-  if (unitSetting === 'auto' && unit !== 's') notes.push(`${whole.length} 桁の数なので${UNIT_LABEL[unit]}として読みました。`);
-  if (ns % 1_000_000n !== 0n) notes.push('ミリ秒より細かい部分は切り捨てて表示しています。');
-  return { ok: true, ms: Number(msBig), note: notes.join(' ') || undefined };
+  return {
+    ok: true,
+    ms: Number(msBig),
+    note: unitSetting === 'auto' && unit !== 's' ? `${whole.length} 桁の数なので${UNIT_LABEL[unit]}として読みました。` : undefined,
+    warning: ns % 1_000_000n !== 0n ? 'ミリ秒より細かい部分は切り捨てて表示しています。' : undefined,
+  };
 }
 
 const DATETIME =
@@ -112,7 +115,9 @@ function run(input: string, options: OptionValues): TextResult {
   const unit = optString(options, 'unit');
   const assumedOffset = optString(options, 'assumeZone') === 'utc' ? 0 : JST_OFFSET_MIN;
   const format = optString(options, 'format') as Format;
-  const rows = [['入力', 'UNIX 時刻（秒）', 'UNIX 時刻（ミリ秒）', '日本時間（JST）', '協定世界時（UTC）'].join('\t')];
+  const columns = ['入力', 'UNIX 時刻（秒）', 'UNIX 時刻（ミリ秒）', '日本時間（JST）', '協定世界時（UTC）'];
+  const rows: string[][] = [];
+  const warnings: string[] = [];
   const notes: string[] = [];
   let usedAssumed = false;
 
@@ -122,20 +127,19 @@ function run(input: string, options: OptionValues): TextResult {
     const parsed = parseEpoch(text, unit) ?? parseDateTime(text, assumedOffset);
     if (!parsed || !parsed.ok) {
       const message = parsed?.message ?? `「${text}」を読めません。1712000000 のような数か、2024-04-01 09:00:00 の形で入れてください。`;
-      notes.push(`${i + 1} 行目: ${message}`);
-      rows.push(`${text}\t（読めません）`);
+      warnings.push(`${i + 1} 行目: ${message}`);
+      rows.push([text, '（読めません）']);
       return;
     }
     if ('assumed' in parsed && parsed.assumed) usedAssumed = true;
+    if (parsed.warning) warnings.push(`${i + 1} 行目: ${parsed.warning}`);
     if (parsed.note) notes.push(`${i + 1} 行目: ${parsed.note}`);
-    rows.push(
-      [text, formatSeconds(parsed.ms), String(parsed.ms), formatAt(parsed.ms, JST_OFFSET_MIN, format), formatAt(parsed.ms, 0, format)].join('\t'),
-    );
+    rows.push([text, formatSeconds(parsed.ms), String(parsed.ms), formatAt(parsed.ms, JST_OFFSET_MIN, format), formatAt(parsed.ms, 0, format)]);
   });
 
-  if (rows.length === 1) return { ok: true, output: '', notes };
+  if (rows.length === 0) return { ok: true, output: '', warnings, notes };
   if (usedAssumed) notes.push(`時差の書かれていない日時は、${assumedOffset === 0 ? '協定世界時（UTC）' : '日本時間（JST）'}として読みました。`);
-  return { ok: true, output: rows.join('\n'), notes };
+  return tableResult([{ columns, rows }], { warnings, notes });
 }
 
 export const tool: TextTool = {

@@ -6,18 +6,18 @@ function calc(input: string, overrides: OptionValues = {}) {
   const result = tool.run(input, { ...defaultOptions(tool.options), ...overrides });
   if (!result.ok) throw new Error(result.message);
   const [header, ...rows] = result.output.split('\n');
-  return { header, rows: rows.map((r) => r.split('\t')), notes: result.notes ?? [] };
+  return { header, rows: rows.map((r) => r.split('\t')), warnings: result.warnings ?? [], notes: result.notes ?? [] };
 }
 
 describe('法人番号', () => {
   it('正しい番号と、検査数字の合わない番号を見分ける', () => {
-    const { header, rows, notes } = calc('7000012050002\n1000012050002');
+    const { header, rows, warnings } = calc('7000012050002\n1000012050002');
     expect(header).toBe('番号\t結果\t正しい検査数字');
     expect(rows).toEqual([
       ['7000012050002', '正しい', '7'],
       ['1000012050002', '誤り', '7'],
     ]);
-    expect(notes[0]).toBe('2 件のうち 1 件は、検査数字が合いません。');
+    expect(warnings[0]).toBe('2 件のうち 1 件は、検査数字が合いません。');
   });
 
   it('12 桁に検査数字を先頭に付ける', () => {
@@ -40,7 +40,7 @@ describe('法人番号', () => {
   });
 
   it('T を読み飛ばすのは法人番号だけ', () => {
-    expect(calc('T4006381333931', { method: 'jan' }).notes[0]).toContain('数字でない文字');
+    expect(calc('T4006381333931', { method: 'jan' }).warnings[0]).toContain('数字でない文字');
   });
 
   it.each(['‐', '‑', '‒', '–', '—', '―', '−', '－', 'ｰ', 'ー', '　'])('区切り「%s」を読み飛ばす', (sep) => {
@@ -56,12 +56,12 @@ describe('マイナンバー', () => {
   const opts = { method: 'mynumber' };
 
   it('最後の検査数字を確かめる', () => {
-    const { rows, notes } = calc('123456789018\n123456789010', opts);
+    const { rows, warnings } = calc('123456789018\n123456789010', opts);
     expect(rows).toEqual([
       ['123456789018', '正しい', '8'],
       ['123456789010', '誤り', '8'],
     ]);
-    expect(notes[0]).toContain('1 件は');
+    expect(warnings[0]).toContain('1 件は');
   });
 
   it('余りが 0 か 1 なら検査数字は 0', () => {
@@ -83,9 +83,9 @@ describe('JAN・EAN（モジュラス 10 ウェイト 3・1）', () => {
   });
 
   it('対応しない桁数は知らせる', () => {
-    const { rows, notes } = calc('12345', opts);
+    const { rows, warnings } = calc('12345', opts);
     expect(rows[0]).toEqual(['12345', '（確かめられません）']);
-    expect(notes[0]).toBe('1 行目: 5 桁です。JAN・EAN・UPC・ITF（モジュラス 10 ウェイト 3・1）は 8・12・13・14 桁です。');
+    expect(warnings[0]).toBe('1 行目: 5 桁です。JAN・EAN・UPC・ITF（モジュラス 10 ウェイト 3・1）は 8・12・13・14 桁です。');
   });
 });
 
@@ -110,13 +110,13 @@ describe('どの方式でも', () => {
   });
 
   it('数字でない文字と、桁の違う番号を知らせる', () => {
-    const { rows, notes } = calc('70000120500O2\n700001205000');
+    const { rows, warnings } = calc('70000120500O2\n700001205000');
     expect(rows.map((r) => r[1])).toEqual(['（確かめられません）', '（確かめられません）']);
-    expect(notes[0]).toContain('数字でない文字');
-    expect(notes[1]).toContain('12 桁です。法人番号（13 桁）は 13 桁です。');
+    expect(warnings[0]).toContain('数字でない文字');
+    expect(warnings[1]).toContain('12 桁です。法人番号（13 桁）は 13 桁です。');
   });
 
   it('空の入力は空のまま返す', () => {
-    expect(tool.run('', defaultOptions(tool.options))).toEqual({ ok: true, output: '', notes: [] });
+    expect(tool.run('', defaultOptions(tool.options))).toEqual({ ok: true, output: '', warnings: [], notes: [] });
   });
 });
