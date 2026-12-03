@@ -174,12 +174,6 @@ export const CUSTOM_TOOLS: readonly ToolMeta[] = [
     category: 'file',
     entries: [
       {
-        slug: 'md5',
-        title: 'ファイルの MD5 を出す（チェックサムの確認）',
-        summary: 'ファイルの MD5 を出します。期待する値を貼ると、合うかどうかを示します。',
-        preset: { algorithm: 'md5' },
-      },
-      {
         slug: 'compare',
         title: '2 つのファイルが同じか確かめる',
         summary: '2 つのファイルのハッシュ値と大きさを比べ、中身が同じかどうかを示します。',
@@ -236,12 +230,6 @@ export const CUSTOM_TOOLS: readonly ToolMeta[] = [
         title: 'エラーの行と前後だけ取り出す',
         summary: 'ERROR と FATAL の件を、前後 5 行とスタックトレースを付けて取り出します。塊の間には区切りを入れます。',
         preset: { levels: 'ERROR,FATAL', context: 5 },
-      },
-      {
-        slug: 'time-range',
-        title: '時刻の範囲でログを取り出す（障害の時間帯だけ）',
-        summary: '開始と終了の時刻を入れて、その間のログだけを取り出します。行の頭の時刻の形は自動で判定します。',
-        preset: { focus: 'time' },
       },
       {
         slug: 'exception',
