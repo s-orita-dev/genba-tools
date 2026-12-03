@@ -1,6 +1,6 @@
 // 固定長データの分解と組み立て。DOM に触らない。
 // 長さは Shift_JIS のバイト数か、文字数（Unicode のコードポイントの数）で数える。
-import Encoding from 'encoding-japanese';
+import { sjisOf } from '../sjis/sjis';
 
 export type Unit = 'sjis' | 'char';
 export type Align = 'left' | 'right';
@@ -20,22 +20,13 @@ export const UNIT_LABEL: Record<Unit, string> = { sjis: 'バイト', char: '文�
 
 // ---- 文字の長さ ----
 
-const sjisCache = new Map<string, { width: number; representable: boolean }>();
-
-/** Shift_JIS（CP932）にしたときのバイト数と、表せる文字かどうか。表せない文字は「?」の 1 バイトになる。 */
+/**
+ * Shift_JIS（CP932）にしたときのバイト数と、表せる文字かどうか。表せない文字は「?」の 1 バイトになる。
+ * char は 1 文字（コードポイント 1 つ）。読み戻すと別の文字になるもの（〜 など）は、表せない文字として扱う。
+ */
 export function sjisInfo(char: string): { width: number; representable: boolean } {
-  const cached = sjisCache.get(char);
-  if (cached) return cached;
-  let info: { width: number; representable: boolean };
-  if (char.length === 1 && char.charCodeAt(0) < 0x80) {
-    info = { width: 1, representable: true };
-  } else {
-    const bytes = Encoding.convert(Encoding.stringToCode(char), { to: 'SJIS', from: 'UNICODE', type: 'array' });
-    const back = Encoding.codeToString(Encoding.convert(bytes, { to: 'UNICODE', from: 'SJIS', type: 'array' }));
-    info = { width: bytes.length, representable: back === char };
-  }
-  sjisCache.set(char, info);
-  return info;
+  const sjis = sjisOf(char);
+  return { width: sjis.bytes.length, representable: sjis.status === 'ok' };
 }
 
 export function charWidth(char: string, unit: Unit): number {

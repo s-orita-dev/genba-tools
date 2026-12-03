@@ -1,6 +1,6 @@
 // 営業日の計算。土日、日本の祝日、会社の休日を除いた日を営業日とする。
 // 日付は 1970-01-01 からの日数（date.ts の DaySerial）で受け取り、現在の日時には触らない。
-import { formatIso, parseDate, weekdayOf, yearOf, type DaySerial } from './date';
+import { formatIso, parseSeirekiSerial, weekdayOf, yearOf, type DaySerial } from '../date/date';
 import { FIRST_YEAR, LAST_YEAR, holidayName, isSupportedYear } from './holidays';
 
 export interface Calendar {
@@ -130,8 +130,8 @@ export function parseCompanyHolidays(text: string): Outcome<Map<DaySerial, strin
     const line = raw.replace(/#.*$/, '').trim();
     if (line === '') continue;
     const match = /^(\S+?)(?:\s*[〜~～]\s*(\S+?))?(?:[\s,、]+(.*))?$/.exec(line);
-    const start = match ? parseDate(match[1]) : null;
-    const end = match?.[2] === undefined ? start : parseDate(match[2]);
+    const start = match ? parseSeirekiSerial(match[1]) : null;
+    const end = match?.[2] === undefined ? start : parseSeirekiSerial(match[2]);
     if (!match || start === null || end === null) {
       return { ok: false, message: `会社の休日の ${index + 1} 行目「${raw.trim()}」を日付として読めませんでした。2026-12-29 や 2026-12-29〜2027-01-03 の形で書いてください。` };
     }

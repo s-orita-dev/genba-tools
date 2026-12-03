@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultOptions, type OptionValues, type TextResult } from '../types';
-import { sjisByteLength, sjisOf, tool } from './sjis-byte-count';
+import { tool } from './sjis-byte-count';
 
 function count(input: string, overrides: OptionValues = {}): Extract<TextResult, { ok: true }> {
   const result = tool.run(input, { ...defaultOptions(tool.options), ...overrides });
@@ -11,14 +11,6 @@ function count(input: string, overrides: OptionValues = {}): Extract<TextResult,
 const rows = (output: string) => output.split('\n').slice(1).map((row) => row.split('\t'));
 
 describe('バイト数', () => {
-  it('全角は 2 バイト、半角の英数字と半角カタカナは 1 バイトで数える', () => {
-    expect(sjisByteLength('aｱあ漢')).toBe(6);
-  });
-
-  it('NEC と IBM の拡張文字も 2 バイトで数える', () => {
-    expect(sjisByteLength('①Ⅰ㈱髙﨑')).toBe(10);
-  });
-
   it('行ごとのバイト数と内容を、表の形で出す', () => {
     const { output } = count('abc\nあいう');
     expect(output.split('\n')[0]).toBe('行\tバイト数\t上限との差\t内容');
@@ -78,11 +70,7 @@ describe('Shift_JIS で表せない文字', () => {
 
   it('表せる文字だけなら、注意を出さない', () => {
     expect(count('あいう①').notes).toHaveLength(1);
-  });
-
-  it('サロゲートペアは 1 文字として扱う', () => {
-    expect(sjisOf('😀').status).toBe('missing');
-    expect(sjisByteLength('😀')).toBe(1);
+    expect(count('あいう①').warnings).toEqual([]);
   });
 });
 

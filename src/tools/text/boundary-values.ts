@@ -1,5 +1,6 @@
 import { optString, tableResult, type OptionValues, type TextResult, type TextTable, type TextTool } from '../types';
-import { civilFromDays, daysFromCivil, formatSeireki, isValidYmd, parseDate } from './wareki';
+import { civilFromDays, daysFromCivil, formatSeireki, isValidYmd } from '../../lib/date/date';
+import { parseDate } from '../../lib/date/wareki';
 
 // 境界値は「最小の 1 つ外・最小・最小の 1 つ内・中央・最大の 1 つ内・最大・最大の 1 つ外」の 7 つ。
 // 値はすべて整数（数値は小数の桁をそろえた BigInt、日付は日数、文字数はそのまま）にしてから作る。

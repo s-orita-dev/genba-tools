@@ -1,5 +1,6 @@
 import { optBoolean, optNumber, optString, tableResult, type OptionValues, type TextResult, type TextTool } from '../types';
-import { civilFromDays, daysFromCivil, daysInMonth, formatSeireki, isValidYmd, parseDate, weekdayOf, type Ymd } from './wareki';
+import { civilFromDays, daysFromCivil, daysInMonth, formatSeireki, isValidYmd, weekdayName, type Ymd } from '../../lib/date/date';
+import { parseDate } from '../../lib/date/wareki';
 
 // 月を足した先に同じ日が無いとき（1/31 の 1 か月後など）は、その月の末日にする。Excel の EDATE と同じ。
 function addMonths(date: Ymd, months: number): { value: Ymd; clamped: boolean } {
@@ -45,7 +46,7 @@ function formatSpan(s: Span): string[] {
   ];
 }
 
-const showDate = (date: Ymd) => `${formatSeireki(date)}（${weekdayOf(date)}）`;
+const showDate = (date: Ymd) => `${formatSeireki(date)}（${weekdayName(date)}）`;
 
 /** 1 行に書かれた 2 つの日付を分ける。「〜」「~」「から」「,」、タブ、空白で区切れる。 */
 function splitPair(line: string): [string, string] | undefined {

@@ -1,5 +1,6 @@
 import { optString, tableResult, type OptionValues, type TextResult, type TextTool } from '../types';
-import { codePointLabel, sjisOf, splitLines } from './sjis-byte-count';
+import { sjisOf } from '../../lib/sjis/sjis';
+import { codePointLabel, splitLines } from '../../lib/text/text';
 
 // よく問題になる文字には名前を付ける。名前は、見つけた人が検索に使える呼び方にする。
 const NAMES: Readonly<Record<number, string>> = {

@@ -1,5 +1,6 @@
 import { optBoolean, optString, tableResult, type OptionValues, type TextResult, type TextTool } from '../types';
-import { codePointLabel, sjisOf, splitLines } from './sjis-byte-count';
+import { sjisOf } from '../../lib/sjis/sjis';
+import { codePointLabel, splitLines } from '../../lib/text/text';
 
 type Kind = 'nec' | 'ibm' | 'wave' | 'missing' | 'hankaku';
 

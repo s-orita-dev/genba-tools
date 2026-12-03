@@ -10,7 +10,7 @@
 //
 // 2007 年より前は振替休日などの決まりが違い、2100 年からは春分・秋分の近似式が変わるため、対応は 2007〜2099 年とする。
 // 将来の年は、今の法律が続くとした計算になる。
-import { toSerial, weekdayOf, yearOf, type DaySerial } from './date';
+import { toSerial, weekdayOf, yearOf, type DaySerial } from '../date/date';
 
 export const FIRST_YEAR = 2007;
 export const LAST_YEAR = 2099;

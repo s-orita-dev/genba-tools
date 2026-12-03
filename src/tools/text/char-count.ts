@@ -1,5 +1,6 @@
 import { optBoolean, optString, tableResult, type OptionValues, type TextResult, type TextTable, type TextTool } from '../types';
-import { sjisByteLength, sjisOf, splitLines } from './sjis-byte-count';
+import { sjisByteLength, sjisOf } from '../../lib/sjis/sjis';
+import { splitLines } from '../../lib/text/text';
 
 const segmenter = new Intl.Segmenter('ja', { granularity: 'grapheme' });
 const ASCII_ONLY = /^[\x00-\x7f]*$/;

@@ -1,5 +1,5 @@
 import { optBoolean, optString, tableResult, type OptionValues, type TextResult, type TextTool } from '../types';
-import { splitLines } from './sjis-byte-count';
+import { splitLines } from '../../lib/text/text';
 
 type Operation = 'keep' | 'unique' | 'duplicates' | 'count';
 

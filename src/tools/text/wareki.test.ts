@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultOptions, type OptionValues } from '../types';
-import { civilFromDays, daysFromCivil, parseDate, tool, weekdayOf } from './wareki';
+import { tool } from './wareki';
 
 function convert(input: string, overrides: OptionValues = {}) {
   const result = tool.run(input, { ...defaultOptions(tool.options), ...overrides });
@@ -115,26 +115,5 @@ describe('まとめて変換', () => {
 
   it('空の入力は空のまま返す', () => {
     expect(out('')).toBe('');
-  });
-});
-
-describe('暦の計算（ほかの日付ツールも使う）', () => {
-  it('日数と年月日を行き来できる', () => {
-    for (const days of [-719162, -1, 0, 1, 11016, 19723, 2932896]) {
-      expect(daysFromCivil(civilFromDays(days))).toBe(days);
-    }
-    expect(civilFromDays(0)).toEqual({ y: 1970, m: 1, d: 1 });
-    expect(daysFromCivil({ y: 2000, m: 3, d: 1 }) - daysFromCivil({ y: 2000, m: 2, d: 28 })).toBe(2);
-  });
-
-  it('曜日を出す', () => {
-    expect(weekdayOf({ y: 2024, m: 4, d: 1 })).toBe('月');
-    expect(weekdayOf({ y: 1970, m: 1, d: 1 })).toBe('木');
-    expect(weekdayOf({ y: 1969, m: 12, d: 31 })).toBe('水');
-  });
-
-  it('parseDate は和暦の日付も読み、年だけは日付として扱わない', () => {
-    expect(parseDate('R6.4.1')).toEqual({ ok: true, value: { y: 2024, m: 4, d: 1 } });
-    expect(parseDate('2024').ok).toBe(false);
   });
 });

@@ -47,4 +47,22 @@ describe('守ること', () => {
   it.each(textTools.map((path) => [name(path), path] as const))('%s は、DOM に触らない', (_name, path) => {
     expect(readFileSync(path, 'utf8')).not.toMatch(/\b(document|window|navigator)\./);
   });
+
+  // 複数のツールで使う関数は src/lib/ に置く。ツールのファイル同士でつなぐと、
+  // 1 つのツールを直したときに、ほかのツールの動きまで変わってしまうため。docs/design.md の「共有の関数」。
+  it.each(textTools.map((path) => [name(path), path] as const))(
+    '%s は、ほかの文字ツールのファイルを import しない（共有の関数は src/lib/ から import する）',
+    (_name, path) => {
+      const imports = [...readFileSync(path, 'utf8').matchAll(/\b(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)].map((m) => m[1]);
+      expect(imports.filter((spec) => spec?.startsWith('./') || spec?.startsWith('../text/'))).toEqual([]);
+    },
+  );
+
+  it.each(textTools.map((path) => [name(path), path] as const))(
+    '%s は、tool のほかに export しない（共有の関数は src/lib/ に置く）',
+    (_name, path) => {
+      const exported = [...readFileSync(path, 'utf8').matchAll(/^export\s+(?:declare\s+)?(?:async\s+)?(\w+)\s+(\w+)/gm)];
+      expect(exported.map((m) => `${m[1]} ${m[2]}`)).toEqual(['const tool']);
+    },
+  );
 });

@@ -1,5 +1,5 @@
 import { optString, tableResult, type OptionValues, type TextResult, type TextTool } from '../types';
-import { civilFromDays, daysFromCivil, isValidYmd } from './wareki';
+import { civilFromDays, daysFromCivil, isValidYmd } from '../../lib/date/date';
 
 // 日時は「1970-01-01T00:00:00Z からのミリ秒」の整数で持ち、年月日は暦の計算で出す。
 // Date を使わないので、実行する端末のタイムゾーンに左右されない。
