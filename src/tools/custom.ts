@@ -82,12 +82,6 @@ export const CUSTOM_TOOLS: readonly ToolMeta[] = [
     category: 'datetime',
     entries: [
       {
-        slug: 'due-date',
-        title: '納期を営業日で計算する（5 営業日後の日付）',
-        summary: '開始日から 5 営業日後の日付を出します。間にある土日と祝日は、理由と一緒に表に出します。',
-        preset: { mode: 'add', days: 5 },
-      },
-      {
         slug: 'days-before',
         title: '3 営業日前の日付を出す（支払日や締め日から逆算）',
         summary: '指定した日から 3 営業日さかのぼった日付を出します。',
@@ -113,12 +107,6 @@ export const CUSTOM_TOOLS: readonly ToolMeta[] = [
     summary: '項目の定義に従って固定長のデータを項目ごとの表にします。CSV から固定長を作ることもできます。',
     category: 'file',
     entries: [
-      {
-        slug: 'sjis-bytes',
-        title: '固定長ファイルを Shift_JIS のバイト数で区切って表にする',
-        summary: '項目の定義（名前、バイト数、寄せ）を貼って、固定長のデータを項目ごとの表にします。全角文字の途中で切れる所も知らせます。',
-        preset: { mode: 'parse', unit: 'sjis' },
-      },
       {
         slug: 'no-newline',
         title: '改行の無い固定長ファイルを読む',
@@ -146,12 +134,6 @@ export const CUSTOM_TOOLS: readonly ToolMeta[] = [
     category: 'file',
     entries: [
       {
-        slug: 'sogo',
-        title: '総合振込のファイルを読む（全銀フォーマット）',
-        summary: '総合振込のファイルを、ヘッダー・データ・トレーラー・エンドに分けて表にし、合計件数と合計金額がデータと合うか確かめます。',
-        preset: { sample: 'sogo' },
-      },
-      {
         slug: 'kyuyo',
         title: '給与振込・賞与振込のファイルを確かめる',
         summary: '給与・賞与振込のファイルを、社員番号や振込金額の付いた表にします。使えない文字や合計の違いを知らせます。',
@@ -163,12 +145,6 @@ export const CUSTOM_TOOLS: readonly ToolMeta[] = [
         summary: '口座振替の依頼と結果のファイルを表にし、振替結果コードの意味（資金不足など）と、振替済・振替不能の合計を確かめます。',
         preset: { sample: 'furikae' },
       },
-      {
-        slug: 'problems',
-        title: '全銀ファイルの合わない所だけを見る',
-        summary: 'レコードの長さ、データ区分の並び、合計、使えない文字のうち、合わない所のあるレコードだけを出します。',
-        preset: { only: 'problems' },
-      },
     ],
   },
   {
@@ -177,12 +153,6 @@ export const CUSTOM_TOOLS: readonly ToolMeta[] = [
     summary: 'CSV・TSV を表で見て、列を選んで取り出し、絞り込みと並べ替えをして保存します。先頭の 0 や長い数字は文字のまま残します。',
     category: 'file',
     entries: [
-      {
-        slug: 'tsv',
-        title: 'TSV（タブ区切り）のファイルを表で見る',
-        summary: 'タブ区切りのファイルを表にして、列を選んで取り出したり、文字で絞り込んだりします。',
-        preset: { delimiter: 'tab' },
-      },
       {
         slug: 'csv-to-tsv',
         title: 'CSV を TSV に変換する（区切り文字を変える）',
