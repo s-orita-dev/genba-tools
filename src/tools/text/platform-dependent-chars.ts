@@ -60,11 +60,14 @@ interface Finder {
   kinds: ReadonlySet<Kind>;
   /** 取り違えやすい文字の、使わない側の文字と、そろえ先。 */
   swapped: ReadonlyMap<string, string>;
+  /** そろえる側の文字。正しい字なので、Shift_JIS での扱いにかかわらず指摘しない。 */
+  accepted: ReadonlySet<string>;
 }
 
 function classify(char: string, finder: Finder): { kind: Kind; candidate: string } | null {
   const code = char.codePointAt(0) ?? 0;
-  if (code < 0x80) return null;
+  // JIS 側の「〜」「—」は CP932 では表せないか別の字になるが、JIS にそろえるなら正しい字なので先に除く。
+  if (code < 0x80 || finder.accepted.has(char)) return null;
   const to = finder.swapped.get(char);
   if (to !== undefined) return finder.kinds.has('wave') ? { kind: 'wave', candidate: to } : null;
   if (code >= 0xff61 && code <= 0xff9f) {
@@ -94,7 +97,8 @@ function run(input: string, options: OptionValues): TextResult {
   const side = optString(options, 'side') as Side;
   // そろえる側と反対の文字を見つけて、そろえる側の文字を候補にする。
   const swapped = new Map(SWAPPED_PAIRS.map(([win, jis]) => (side === 'jis' ? [win, jis] : [jis, win])));
-  const finder: Finder = { kinds, swapped };
+  const accepted = new Set(swapped.values());
+  const finder: Finder = { kinds, swapped, accepted };
   const replace = optString(options, 'output') === 'replace';
 
   const rows = ['行\t列\t文字\tコードポイント\t種類\t置き換えの候補'];

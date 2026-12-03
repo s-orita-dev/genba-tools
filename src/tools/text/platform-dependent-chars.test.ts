@@ -45,6 +45,38 @@ describe('見つける文字', () => {
     ]);
   });
 
+  // [Windows 側, JIS・Mac 側] のすべての組。
+  const PAIRS = [
+    ['～', '〜'],
+    ['－', '−'],
+    ['∥', '‖'],
+    ['―', '—'],
+    ['￠', '¢'],
+    ['￡', '£'],
+    ['￢', '¬'],
+  ] as const;
+  const bothSides = PAIRS.flat().join(' ');
+
+  it.each(PAIRS)('Windows にそろえるときは、%s を指摘せず、%s だけを取り違えとして出す', (win, jis) => {
+    const found = rows(`${win} ${jis}`, { side: 'windows' });
+    expect(found.map((r) => [r[2], r[4], r[5]])).toEqual([[jis, '環境で取り違えやすい文字', win]]);
+  });
+
+  it.each(PAIRS)('JIS・Mac にそろえるときは、%s だけを取り違えとして出し、%s を指摘しない', (win, jis) => {
+    const found = rows(`${win} ${jis}`, { side: 'jis' });
+    expect(found.map((r) => [r[2], r[4], r[5]])).toEqual([[win, '環境で取り違えやすい文字', jis]]);
+  });
+
+  it('取り違えを探さない設定でも、そろえる側の字を Shift_JIS で表せない文字として出さない', () => {
+    expect(find(bothSides, { side: 'jis', wave: false }).output).toBe('見つかりませんでした。');
+    expect(find(bothSides, { side: 'windows', wave: false }).output).toBe('見つかりませんでした。');
+  });
+
+  it('置き換えでは、そろえる側の字にそろえる', () => {
+    expect(replace(bothSides, { side: 'jis' })).toBe(PAIRS.map(([, jis]) => `${jis} ${jis}`).join(' '));
+    expect(replace(bothSides, { side: 'windows' })).toBe(PAIRS.map(([win]) => `${win} ${win}`).join(' '));
+  });
+
   it('Shift_JIS で表せない文字を出す。サロゲートペアは 1 文字として列を数える', () => {
     expect(rows('😀鷗外𠮷').map((r) => [r[1], r[2], r[3], r[5]])).toEqual([
       ['1', '😀', 'U+1F600', ''],
