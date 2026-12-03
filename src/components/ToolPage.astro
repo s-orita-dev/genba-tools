@@ -7,6 +7,7 @@ import ExcelToMarkdownTool from '../tools/custom/ExcelToMarkdownTool.astro';
 import FixedLengthTool from '../tools/custom/FixedLengthTool.astro';
 import MaskingTool from '../tools/custom/MaskingTool.astro';
 import TextDiffTool from '../tools/custom/TextDiffTool.astro';
+import ZenginTool from '../tools/custom/ZenginTool.astro';
 import { getTextTool, getTool } from '../tools/registry';
 import { CATEGORIES } from '../tools/types';
 import TextToolPage from './TextToolPage.astro';
@@ -24,6 +25,7 @@ const CUSTOM_COMPONENTS = {
   'text-diff': TextDiffTool,
   'business-days': BusinessDaysTool,
   'fixed-length': FixedLengthTool,
+  zengin: ZenginTool,
 } as const;
 
 const { slug, entrySlug } = Astro.props;

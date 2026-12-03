@@ -1,0 +1,360 @@
+---
+import FileDrop from '../../components/FileDrop.astro';
+import type { OptionValues } from '../types';
+
+interface Props {
+  /** 入口ページの設定。sample（sogo・kyuyo・furikae）で見本を入れておく。only（problems）で知らせのある件だけを出す。 */
+  preset: OptionValues;
+}
+
+const { preset } = Astro.props;
+---
+
+<div id="zg-preset" data-sample={preset.sample} data-only={preset.only} hidden></div>
+
+<FileDrop id="zg-drop" note="全銀協規定フォーマット（1 件 120 バイト）のファイル。改行のあるファイルも無いファイルも読めます。20 MB まで。" />
+<p class="field-note">
+  総合振込（種別コード 21）、給与振込（11）、賞与振込（12）、預金口座振替の依頼と結果（91）を読みます。文字は JIS（半角カナ）として、Shift_JIS で読みます。EBCDIC のファイルは読めません。
+</p>
+<p class="message" id="zg-error" role="alert" hidden></p>
+<div class="row">
+  <div class="field">
+    <label for="zg-sample-kind">見本の種類（作り物の名前と口座）</label>
+    <select id="zg-sample-kind">
+      <option value="sogo">総合振込（合計金額が合わない例）</option>
+      <option value="kyuyo">給与振込</option>
+      <option value="furikae">口座振替の結果</option>
+    </select>
+  </div>
+  <div class="actions sample-actions">
+    <button type="button" id="zg-sample">見本のファイルで試す</button>
+  </div>
+</div>
+
+<section id="zg-result" hidden>
+  <h2>読み取った結果</h2>
+  <dl class="facts" id="zg-facts"></dl>
+
+  <h2>トレーラーの照合</h2>
+  <div class="wrap">
+    <table class="sheet-table">
+      <thead>
+        <tr><th>組</th><th>項目</th><th>トレーラーの値</th><th>データから数えた値</th><th>判定</th></tr>
+      </thead>
+      <tbody id="zg-checks"></tbody>
+    </table>
+  </div>
+
+  <div class="message" id="zg-problems" role="status" hidden>
+    <p id="zg-problem-head"></p>
+    <ul id="zg-problem-list"></ul>
+  </div>
+
+  <h2>レコードの中身</h2>
+  <div class="field">
+    <label for="zg-only">出すレコード</label>
+    <select id="zg-only">
+      <option value="all">すべて</option>
+      <option value="problems">知らせのあるレコードだけ</option>
+    </select>
+  </div>
+  <p class="field-note">値は Shift_JIS で読んだそのままです。合わない所のセルには「※」を付け、理由はセルに重ねると出ます。</p>
+  <div id="zg-records"></div>
+  <p class="field-note" id="zg-truncated" hidden></p>
+
+  <div class="actions">
+    <button type="button" class="primary" id="zg-save">データ・レコードを CSV で保存</button>
+    <button type="button" id="zg-copy">表をコピー</button>
+  </div>
+  <p class="field-note">CSV は Excel で開ける BOM 付きの UTF-8 です。コピーはタブ区切りです。値は文字として書き出すので、口座番号の先頭の 0 は残ります。</p>
+  <p class="field-note" id="zg-done" role="status"></p>
+</section>
+
+<style>
+  .sample-actions {
+    align-self: flex-end;
+  }
+
+  .sample-actions button {
+    margin-top: 0.75rem;
+  }
+
+  #zg-sample-kind {
+    max-width: 100%;
+  }
+
+  /* 縦の表の項目名は折り返さない（狭い画面で 1 文字ずつ折れて読みにくくなるため）。 */
+  #zg-records :global(.vertical td:first-child) {
+    white-space: nowrap;
+  }
+
+  .wrap,
+  #zg-records :global(.wrap) {
+    overflow-x: auto;
+    margin-top: 0.75rem;
+  }
+
+  #zg-records :global(h3) {
+    margin: 1.5rem 0 0;
+    font-size: 1rem;
+  }
+
+  #zg-records :global(td) {
+    white-space: pre;
+  }
+
+  /* 縦の表は、空白で埋めた長い値を折り返して、横にはみ出さないようにする。 */
+  #zg-records :global(.vertical td) {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  #zg-records :global(td.no),
+  #zg-records :global(td.pos) {
+    text-align: right;
+  }
+
+  #zg-records :global(td.no) {
+    background: var(--head);
+  }
+
+  /* 合わない所。色に加えて「※」を付ける。 */
+  #zg-records :global(td.bad),
+  :global(#zg-checks td.bad) {
+    background: var(--warn-bg);
+    outline: 2px solid var(--warn);
+    outline-offset: -2px;
+  }
+
+  #zg-records :global(.meaning) {
+    color: var(--ink-soft);
+    font-size: 0.8125rem;
+  }
+</style>
+
+<script>
+  import { toDelimited } from '../../lib/fixed-length/fixed-length';
+  import { encodeText } from '../../lib/encoding/encoding';
+  import { RECORD_KIND_LABEL, RECORD_LENGTH, typeCodeLabel } from '../../lib/zengin/layouts';
+  import { dataRows, describeProblem, parseZengin, type ParsedRecord, type ZenginResult } from '../../lib/zengin/parse';
+  import { isSampleId, sampleBytes, SAMPLE_LABEL } from '../../lib/zengin/sample';
+  import { copyText, el, formatSize, saveFile, wireFileDrop } from '../../lib/ui';
+
+  type Parsed = Extract<ZenginResult, { ok: true }>;
+
+  const MAX_BYTES = 20 * 1024 * 1024;
+  // 画面に出すレコードの上限。CSV の保存とコピーは全件。
+  const MAX_RECORDS = 1000;
+  const MAX_PROBLEMS = 50;
+
+  const resultBox = el<HTMLElement>('zg-result');
+  const errorBox = el<HTMLParagraphElement>('zg-error');
+  const onlySelect = el<HTMLSelectElement>('zg-only');
+  const sampleKind = el<HTMLSelectElement>('zg-sample-kind');
+  let parsed: Parsed | null = null;
+  let sourceName = '';
+
+  function node<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', className = ''): HTMLElementTagNameMap[K] {
+    const n = document.createElement(tag);
+    n.textContent = text;
+    if (className) n.className = className;
+    return n;
+  }
+
+  function setFacts(rows: readonly [string, string][]): void {
+    el('zg-facts').replaceChildren(...rows.flatMap(([term, detail]) => [node('dt', term), node('dd', detail)]));
+  }
+
+  const yen = (n: number) => n.toLocaleString('ja-JP');
+
+  function renderSummary(result: Parsed): void {
+    const kinds = result.groups.map((g) => {
+      const label = typeCodeLabel(g.typeCode) ?? `対応していない種別（${g.typeCode}）`;
+      if (g.furikaeKind) return `${label}（${g.furikaeKind === 'result' ? '結果' : '依頼'}のファイル）`;
+      return label;
+    });
+    setFacts([
+      ['ファイル', sourceName],
+      ['区切り', result.split === 'newline' ? '改行あり（1 行が 1 件）' : `改行なし（${RECORD_LENGTH} バイトごとに 1 件）`],
+      ['種別', kinds.length > 0 ? kinds.join('、') : '分かりません（ヘッダーがありません）'],
+      ['レコード数', `${result.records.length.toLocaleString()} 件（うちデータ ${result.groups.reduce((s, g) => s + g.dataCount, 0).toLocaleString()} 件）`],
+      ['知らせ', result.problems.length === 0 ? 'ありません' : `${result.problems.length.toLocaleString()} 件`],
+    ]);
+
+    const checkRows = result.groups.flatMap((g, i) =>
+      g.checks.map((c) => {
+        const ok = c.written === c.counted;
+        const row = node('tr');
+        row.append(
+          node('td', `${i + 1}（${g.headerNo} 件目から）`),
+          node('td', c.label),
+          node('td', c.written === null ? '読めません' : yen(c.written), 'mono'),
+          node('td', yen(c.counted), 'mono'),
+          node('td', ok ? '合う' : '※合わない', ok ? '' : 'bad'),
+        );
+        return row;
+      }),
+    );
+    if (checkRows.length === 0) {
+      const row = node('tr');
+      const td = node('td', 'トレーラー・レコードが無いため、照合できません。');
+      td.colSpan = 5;
+      row.append(td);
+      checkRows.push(row);
+    }
+    el('zg-checks').replaceChildren(...checkRows);
+
+    const shown = result.problems.slice(0, MAX_PROBLEMS).map((p) => node('li', describeProblem(p)));
+    if (result.problems.length > MAX_PROBLEMS) shown.push(node('li', `ほか ${result.problems.length - MAX_PROBLEMS} 件`));
+    el('zg-problem-list').replaceChildren(...shown);
+    el('zg-problem-head').textContent = '次の所が、全銀協の規定と合いません。';
+    el('zg-problems').hidden = result.problems.length === 0;
+  }
+
+  /** ヘッダー・トレーラー・エンドは、項目を縦に並べた表にする。 */
+  function verticalTable(record: ParsedRecord): HTMLElement {
+    const table = node('table', '', 'sheet-table vertical');
+    const head = node('thead');
+    const headRow = node('tr');
+    headRow.append(node('th', '項目名'), node('th', '位置'), node('th', '長さ'), node('th', '値'), node('th', '意味'));
+    head.append(headRow);
+    const body = node('tbody');
+    for (const f of record.fields) {
+      const row = node('tr');
+      const value = node('td', f.issue ? `※${f.value}` : f.value, f.issue ? 'mono bad' : 'mono');
+      if (f.issue) value.title = f.issue;
+      row.append(node('td', f.def.name), node('td', String(f.start), 'pos mono'), node('td', String(f.def.length), 'pos mono'), value, node('td', f.issue ?? f.meaning ?? ''));
+      body.append(row);
+    }
+    table.append(head, body);
+    return wrapped(table);
+  }
+
+  function wrapped(table: HTMLElement): HTMLElement {
+    const wrap = node('div', '', 'wrap');
+    wrap.append(table);
+    return wrap;
+  }
+
+  /** 続いたデータ・レコードは、項目を列にした 1 つの表にする。 */
+  function dataTable(records: readonly ParsedRecord[]): HTMLElement {
+    const table = node('table', '', 'sheet-table');
+    const head = node('thead');
+    const headRow = node('tr');
+    headRow.append(node('th', '件'), ...records[0].fields.map((f) => node('th', `${f.def.name}（${f.def.length}）`)));
+    head.append(headRow);
+    const body = node('tbody');
+    for (const record of records) {
+      const row = node('tr');
+      row.append(node('td', String(record.no), 'no mono'));
+      for (const f of record.fields) {
+        const td = node('td', f.issue ? `※${f.value}` : f.value, f.issue ? 'mono bad' : 'mono');
+        if (f.issue) td.title = f.issue;
+        if (f.meaning && !f.issue) td.append(node('span', ` ${f.meaning}`, 'meaning'));
+        row.append(td);
+      }
+      body.append(row);
+    }
+    table.append(head, body);
+    return wrapped(table);
+  }
+
+  /** 項目に分けられないレコード（種別が分からない、データ区分が違う）は、そのまま出す。 */
+  function rawTable(record: ParsedRecord): HTMLElement {
+    const table = node('table', '', 'sheet-table');
+    const row = node('tr');
+    row.append(node('td', String(record.no), 'no mono'), node('td', record.text, 'mono bad'));
+    const body = node('tbody');
+    body.append(row);
+    table.append(body);
+    return wrapped(table);
+  }
+
+  function renderRecords(result: Parsed): void {
+    const withProblem = new Set(result.problems.map((p) => p.record));
+    const list = onlySelect.value === 'problems' ? result.records.filter((r) => withProblem.has(r.no)) : result.records;
+    const shown = list.slice(0, MAX_RECORDS);
+    const parts: HTMLElement[] = [];
+    let run: ParsedRecord[] = [];
+    const flushRun = (): void => {
+      if (run.length === 0) return;
+      parts.push(node('h3', `データ（${run[0].no}〜${run[run.length - 1].no} 件目）`), dataTable(run));
+      run = [];
+    };
+    for (const record of shown) {
+      const sameColumns = run.length > 0 && run[0].fields.length === record.fields.length && run[run.length - 1].no + 1 === record.no;
+      if (record.kind === 'data' && record.fields.length > 0) {
+        if (!sameColumns) flushRun();
+        run.push(record);
+        continue;
+      }
+      flushRun();
+      const label = record.kind ? RECORD_KIND_LABEL[record.kind] : 'データ区分の分からないレコード';
+      parts.push(node('h3', `${label}（${record.no} 件目）`), record.fields.length > 0 ? verticalTable(record) : rawTable(record));
+    }
+    flushRun();
+    if (shown.length === 0) parts.push(node('p', '出すレコードはありません。', 'field-note'));
+    el('zg-records').replaceChildren(...parts);
+    const truncated = el<HTMLParagraphElement>('zg-truncated');
+    truncated.hidden = list.length <= MAX_RECORDS;
+    truncated.textContent = `画面には先頭の ${MAX_RECORDS.toLocaleString()} 件だけを出しています（全部で ${list.length.toLocaleString()} 件）。CSV の保存とコピーは全件です。`;
+  }
+
+  function show(bytes: Uint8Array, name: string): void {
+    const result = parseZengin(bytes);
+    if (!result.ok) {
+      parsed = null;
+      errorBox.textContent = result.message;
+      errorBox.hidden = false;
+      resultBox.hidden = true;
+      return;
+    }
+    errorBox.hidden = true;
+    parsed = result;
+    sourceName = name;
+    renderSummary(result);
+    renderRecords(result);
+    el('zg-done').textContent = '';
+    resultBox.hidden = false;
+  }
+
+  async function copy(): Promise<void> {
+    if (!parsed) return;
+    const status = el('zg-done');
+    try {
+      await copyText(toDelimited(dataRows(parsed), '\t'));
+      status.textContent = '表をコピーしました。';
+    } catch (error) {
+      console.error(error);
+      status.textContent = 'コピーできませんでした。ブラウザでクリップボードへの書き込みを許可してから、もう一度押してください。';
+    }
+  }
+
+  wireFileDrop({
+    id: 'zg-drop',
+    maxBytes: MAX_BYTES,
+    onError: (message) => {
+      errorBox.textContent = message;
+      errorBox.hidden = false;
+    },
+    onFile: async (file) => {
+      show(new Uint8Array(await file.arrayBuffer()), `${file.name}（${formatSize(file.size)}）`);
+    },
+  });
+
+  const preset = el('zg-preset').dataset;
+  if (preset.only === 'problems') onlySelect.value = 'problems';
+  if (isSampleId(preset.sample)) sampleKind.value = preset.sample;
+
+  el('zg-sample').addEventListener('click', () => {
+    const id = isSampleId(sampleKind.value) ? sampleKind.value : 'sogo';
+    show(sampleBytes(id, true), `見本: ${SAMPLE_LABEL[id]}（作り物の名前と口座）`);
+  });
+  onlySelect.addEventListener('change', () => parsed && renderRecords(parsed));
+  el('zg-save').addEventListener('click', () => {
+    if (!parsed) return;
+    saveFile('zengin.csv', encodeText(toDelimited(dataRows(parsed), ','), 'utf8-bom').bytes, 'text/csv');
+    el('zg-done').textContent = 'zengin.csv として保存しました（Excel で開ける BOM 付きの UTF-8）。';
+  });
+  el('zg-copy').addEventListener('click', () => void copy());
+</script>
