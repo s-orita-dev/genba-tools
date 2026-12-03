@@ -10,18 +10,6 @@ export const CUSTOM_TOOLS: readonly ToolMeta[] = [
     category: 'text',
     entries: [
       {
-        slug: 'sjis-to-utf8',
-        title: 'Shift_JIS を UTF-8 に変換',
-        summary: 'Shift_JIS のファイルを、BOM の無い UTF-8 で保存し直します。',
-        preset: { to: 'utf8' },
-      },
-      {
-        slug: 'utf8-to-sjis',
-        title: 'UTF-8 を Shift_JIS に変換',
-        summary: 'UTF-8 のファイルを Shift_JIS で保存し直します。Shift_JIS で表せない文字は、保存する前に知らせます。',
-        preset: { to: 'sjis' },
-      },
-      {
         slug: 'csv-for-excel',
         title: 'Excel で文字化けしない CSV にする',
         summary: 'CSV を BOM 付きの UTF-8 で保存し直します。Excel でそのまま開いても文字化けしません。',
@@ -68,12 +56,6 @@ export const CUSTOM_TOOLS: readonly ToolMeta[] = [
     category: 'text',
     entries: [
       {
-        slug: 'config-files',
-        title: '2 つの設定ファイルの違いを見る',
-        summary: '変更前と変更後の設定ファイルを横に並べて、変わった行と文字を示します。',
-        preset: { view: 'side' },
-      },
-      {
         slug: 'ignore-whitespace',
         title: '空白や字下げの違いを無視して比べる',
         summary: '空白と字下げの違いを無視して、中身が変わった行だけを示します。',
@@ -99,12 +81,6 @@ export const CUSTOM_TOOLS: readonly ToolMeta[] = [
     summary: '土日と日本の祝日、会社の休日を除いて、何営業日後の日付や、期間の中の営業日数を出します。',
     category: 'datetime',
     entries: [
-      {
-        slug: 'due-date',
-        title: '納期を営業日で計算する（5 営業日後の日付）',
-        summary: '開始日から 5 営業日後の日付を出します。間にある土日と祝日は、理由と一緒に表に出します。',
-        preset: { mode: 'add', days: 5 },
-      },
       {
         slug: 'days-before',
         title: '3 営業日前の日付を出す（支払日や締め日から逆算）',
@@ -132,12 +108,6 @@ export const CUSTOM_TOOLS: readonly ToolMeta[] = [
     category: 'file',
     entries: [
       {
-        slug: 'sjis-bytes',
-        title: '固定長ファイルを Shift_JIS のバイト数で区切って表にする',
-        summary: '項目の定義（名前、バイト数、寄せ）を貼って、固定長のデータを項目ごとの表にします。全角文字の途中で切れる所も知らせます。',
-        preset: { mode: 'parse', unit: 'sjis' },
-      },
-      {
         slug: 'no-newline',
         title: '改行の無い固定長ファイルを読む',
         summary: '改行で区切られていない固定長のデータを、定義の長さの合計ごとに 1 件として表にします。',
@@ -164,12 +134,6 @@ export const CUSTOM_TOOLS: readonly ToolMeta[] = [
     category: 'file',
     entries: [
       {
-        slug: 'sogo',
-        title: '総合振込のファイルを読む（全銀フォーマット）',
-        summary: '総合振込のファイルを、ヘッダー・データ・トレーラー・エンドに分けて表にし、合計件数と合計金額がデータと合うか確かめます。',
-        preset: { sample: 'sogo' },
-      },
-      {
         slug: 'kyuyo',
         title: '給与振込・賞与振込のファイルを確かめる',
         summary: '給与・賞与振込のファイルを、社員番号や振込金額の付いた表にします。使えない文字や合計の違いを知らせます。',
@@ -181,12 +145,6 @@ export const CUSTOM_TOOLS: readonly ToolMeta[] = [
         summary: '口座振替の依頼と結果のファイルを表にし、振替結果コードの意味（資金不足など）と、振替済・振替不能の合計を確かめます。',
         preset: { sample: 'furikae' },
       },
-      {
-        slug: 'problems',
-        title: '全銀ファイルの合わない所だけを見る',
-        summary: 'レコードの長さ、データ区分の並び、合計、使えない文字のうち、合わない所のあるレコードだけを出します。',
-        preset: { only: 'problems' },
-      },
     ],
   },
   {
@@ -195,12 +153,6 @@ export const CUSTOM_TOOLS: readonly ToolMeta[] = [
     summary: 'CSV・TSV を表で見て、列を選んで取り出し、絞り込みと並べ替えをして保存します。先頭の 0 や長い数字は文字のまま残します。',
     category: 'file',
     entries: [
-      {
-        slug: 'tsv',
-        title: 'TSV（タブ区切り）のファイルを表で見る',
-        summary: 'タブ区切りのファイルを表にして、列を選んで取り出したり、文字で絞り込んだりします。',
-        preset: { delimiter: 'tab' },
-      },
       {
         slug: 'csv-to-tsv',
         title: 'CSV を TSV に変換する（区切り文字を変える）',
@@ -221,12 +173,6 @@ export const CUSTOM_TOOLS: readonly ToolMeta[] = [
     summary: 'ファイルの SHA-256・SHA-1・SHA-512・MD5・CRC32 を出し、配布元に書かれた値と合うかを確かめます。ファイルは端末の外に出しません。',
     category: 'file',
     entries: [
-      {
-        slug: 'md5',
-        title: 'ファイルの MD5 を出す（チェックサムの確認）',
-        summary: 'ファイルの MD5 を出します。期待する値を貼ると、合うかどうかを示します。',
-        preset: { algorithm: 'md5' },
-      },
       {
         slug: 'compare',
         title: '2 つのファイルが同じか確かめる',
@@ -284,12 +230,6 @@ export const CUSTOM_TOOLS: readonly ToolMeta[] = [
         title: 'エラーの行と前後だけ取り出す',
         summary: 'ERROR と FATAL の件を、前後 5 行とスタックトレースを付けて取り出します。塊の間には区切りを入れます。',
         preset: { levels: 'ERROR,FATAL', context: 5 },
-      },
-      {
-        slug: 'time-range',
-        title: '時刻の範囲でログを取り出す（障害の時間帯だけ）',
-        summary: '開始と終了の時刻を入れて、その間のログだけを取り出します。行の頭の時刻の形は自動で判定します。',
-        preset: { focus: 'time' },
       },
       {
         slug: 'exception',
