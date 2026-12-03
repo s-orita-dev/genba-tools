@@ -8,6 +8,7 @@ import ExcelToMarkdownTool from '../tools/custom/ExcelToMarkdownTool.astro';
 import FileHashTool from '../tools/custom/FileHashTool.astro';
 import FixedLengthTool from '../tools/custom/FixedLengthTool.astro';
 import MaskingTool from '../tools/custom/MaskingTool.astro';
+import RegexTestTool from '../tools/custom/RegexTestTool.astro';
 import TextDiffTool from '../tools/custom/TextDiffTool.astro';
 import ZenginTool from '../tools/custom/ZenginTool.astro';
 import { getTextTool, getTool } from '../tools/registry';
@@ -30,6 +31,7 @@ const CUSTOM_COMPONENTS = {
   zengin: ZenginTool,
   'csv-viewer': CsvViewerTool,
   'file-hash': FileHashTool,
+  'regex-test': RegexTestTool,
 } as const;
 
 const { slug, entrySlug } = Astro.props;

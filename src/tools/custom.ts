@@ -241,4 +241,36 @@ export const CUSTOM_TOOLS: readonly ToolMeta[] = [
       },
     ],
   },
+  {
+    slug: 'regex-test',
+    name: '正規表現の確認',
+    summary: '正規表現に一致する所に番号付きの印を付け、一致の位置とグループを表にします。置き換えの結果も試せます。終わらないパターンは 3 秒で止めます。',
+    category: 'dev',
+    entries: [
+      {
+        slug: 'zip',
+        title: '郵便番号の正規表現を試す',
+        summary: '郵便番号（ハイフンあり・なし）の正規表現を、通る例と通らない例で試します。',
+        preset: { sample: 'zip' },
+      },
+      {
+        slug: 'phone',
+        title: '電話番号の正規表現を試す',
+        summary: 'ハイフン区切りの固定電話・携帯電話の番号の正規表現を、通る例と通らない例で試します。',
+        preset: { sample: 'phone' },
+      },
+      {
+        slug: 'katakana',
+        title: '全角カタカナだけを許す正規表現を試す',
+        summary: '全角カタカナと長音だけを許す入力チェックの正規表現を試します。半角カナやひらがなが通らないことも確かめられます。',
+        preset: { sample: 'katakana' },
+      },
+      {
+        slug: 'replace',
+        title: '正規表現で置き換えを試す（$1 やグループの参照）',
+        summary: 'パターンと置き換える文字を入れて、置き換えた結果をその場で確かめます。',
+        preset: { replace: true },
+      },
+    ],
+  },
 ];

@@ -1,0 +1,400 @@
+---
+import { flagLabel, FLAG_IDS, SAMPLES } from '../../lib/regex-test/regex';
+import type { OptionValues } from '../types';
+
+interface Props {
+  /** 入口ページの設定。sample（見本の id）を入れておく。replace（true）で置き換えを開いておく。 */
+  preset: OptionValues;
+}
+
+const { preset } = Astro.props;
+---
+
+<div id="rx-preset" data-sample={preset.sample} data-replace={preset.replace} hidden></div>
+
+<div class="field">
+  <label for="rx-pattern">パターン（/ と / の間に書く部分）</label>
+  <input type="text" id="rx-pattern" class="mono wide" spellcheck="false" autocomplete="off" placeholder="例: ^\d{3}-\d{4}$" />
+</div>
+<fieldset class="field checks" id="rx-flags">
+  <legend>フラグ</legend>
+  {
+    FLAG_IDS.map((flag) => (
+      <label>
+        <input type="checkbox" value={flag} checked={flag === 'g'} /> {flagLabel(flag)}
+      </label>
+    ))
+  }
+</fieldset>
+
+<div class="row">
+  <div class="field">
+    <label for="rx-sample">よく使うパターンの見本</label>
+    <select id="rx-sample">
+      {SAMPLES.map((s) => <option value={s.id}>{s.label}</option>)}
+    </select>
+  </div>
+  <div class="actions">
+    <button type="button" id="rx-sample-insert">見本を入れる</button>
+  </div>
+</div>
+<p class="field-note" id="rx-sample-note"></p>
+
+<div class="field">
+  <label for="rx-text">対象の文章</label>
+  <textarea id="rx-text" spellcheck="false" placeholder="ここに入れた文章の中から、パターンに一致する所を探します"></textarea>
+</div>
+
+<div class="field checks">
+  <label><input type="checkbox" id="rx-replace-on" /> 置き換えも試す</label>
+</div>
+<div class="field" id="rx-replace-field" hidden>
+  <label for="rx-replacement">置き換える文字</label>
+  <input type="text" id="rx-replacement" class="mono wide" spellcheck="false" autocomplete="off" placeholder="例: $2/$1（$1 は 1 番目のグループ、$<名前> は名前付きグループ、$& は一致した文字）" />
+</div>
+
+<p class="message" id="rx-error" role="alert" hidden></p>
+<div class="message" id="rx-notes" role="status" hidden><ul id="rx-note-list"></ul></div>
+
+<section id="rx-result" hidden>
+  <h2>一致した所</h2>
+  <p class="field-note" id="rx-summary" role="status"></p>
+  <pre class="preview marked" id="rx-marked" tabindex="0" aria-label="一致した所に印を付けた文章"></pre>
+  <p class="field-note">一致した所は枠で囲み、前に [1] のような一致の番号を付けています。長さ 0 の一致は [1] の番号だけが出ます。</p>
+
+  <h2>一致の一覧</h2>
+  <div class="wrap">
+    <table class="sheet-table matches">
+      <thead>
+        <tr><th>番号</th><th>行</th><th>桁</th><th>位置</th><th>一致した文字</th><th>グループ</th><th>名前付きグループ</th></tr>
+      </thead>
+      <tbody id="rx-table"></tbody>
+    </table>
+  </div>
+  <p class="field-note" id="rx-truncated" hidden></p>
+  <p class="field-note">位置は JavaScript の index（UTF-16 で数えた 0 からの位置）です。桁は 1 行の中で何文字目か（絵文字なども 1 文字）です。</p>
+
+  <section id="rx-replace-result" hidden>
+    <h2>置き換えた結果</h2>
+    <pre class="preview" id="rx-replaced" tabindex="0" aria-label="置き換えた結果"></pre>
+  </section>
+
+  <div class="actions">
+    <button type="button" class="primary" id="rx-copy">一致の一覧をコピー</button>
+    <button type="button" id="rx-copy-replaced" hidden>置き換えた結果をコピー</button>
+  </div>
+  <p class="field-note" id="rx-done" role="status"></p>
+</section>
+
+<h2>JavaScript の正規表現です</h2>
+<p class="lead">このツールはブラウザの JavaScript で試します。Java・.NET・PCRE（PHP など）とは、次の所が違います。</p>
+<ul class="diffs">
+  <li>後読み「(?&lt;=…)」「(?&lt;!…)」は使えます。Java と違い、長さの決まらない後読み（(?&lt;=a+) など）も書けます。</li>
+  <li>所有的量指定子「*+」「++」と、アトミックグループ「(?&gt;…)」はありません。</li>
+  <li>{'「\\p{…}」（Unicode の文字の種類）には u フラグが要ります。u が無いと「p{…}」という文字として扱われます。'}</li>
+  <li>「(?i)」のようなパターンの中のフラグは書けません。上のフラグで選びます。「\A」「\Z」もありません。</li>
+  <li>名前付きグループは「(?&lt;名前&gt;…)」、置き換えでの参照は「$&lt;名前&gt;」と書きます。</li>
+  <li>「\d」「\w」は u フラグがあっても半角だけに一致します（.NET は全角の数字にも一致します）。</li>
+</ul>
+
+<style>
+  .wide {
+    width: 100%;
+  }
+
+  #rx-flags label {
+    margin-right: 1rem;
+    font-size: 0.875rem;
+  }
+
+  .row .actions {
+    align-self: flex-end;
+  }
+
+  .row .actions button {
+    margin-top: 0;
+  }
+
+  .row .field {
+    max-width: 100%;
+  }
+
+  #rx-sample {
+    max-width: 100%;
+  }
+
+  .marked {
+    max-height: 24rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  /* 一致した所。色だけに頼らず、枠と番号で示す。 */
+  .marked :global(mark) {
+    background: var(--field);
+    color: var(--ink);
+    outline: 1px solid var(--ink);
+  }
+
+  .marked :global(.no) {
+    font-size: 0.75rem;
+    color: var(--blueprint);
+    font-weight: 700;
+  }
+
+  .wrap {
+    overflow-x: auto;
+    max-height: 30rem;
+    overflow-y: auto;
+  }
+
+  .matches :global(td) {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .matches :global(td.num) {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .diffs {
+    margin: 0.5rem 0 0;
+    padding-left: 1.25rem;
+    font-size: 0.875rem;
+  }
+</style>
+
+<script>
+  import { sampleById, sampleText, type RunRequest, type RunResponse } from '../../lib/regex-test/regex';
+  import { copyText, el } from '../../lib/ui';
+
+  // 終わらないパターンを止めるまでの時間。普通のパターンは 1 秒もかからない。
+  const TIMEOUT_MS = 3000;
+  const DELAY_MS = 250;
+  const MATCH_LIMIT = 10_000;
+  const MAX_ROWS = 1000;
+  // 印を付けて見せる文字の上限。これより後ろは印を付けずに省く。
+  const MARK_CHARS = 100_000;
+
+  const pattern = el<HTMLInputElement>('rx-pattern');
+  const flagChecks = Array.from(document.querySelectorAll<HTMLInputElement>('#rx-flags input'));
+  const sampleSelect = el<HTMLSelectElement>('rx-sample');
+  const text = el<HTMLTextAreaElement>('rx-text');
+  const replaceOn = el<HTMLInputElement>('rx-replace-on');
+  const replacement = el<HTMLInputElement>('rx-replacement');
+  const errorBox = el<HTMLParagraphElement>('rx-error');
+  const resultBox = el<HTMLElement>('rx-result');
+
+  let worker: Worker | null = null;
+  let seq = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let pending: ReturnType<typeof setTimeout> | undefined;
+  let last: Extract<RunResponse, { ok: true }> | null = null;
+
+  function node<K extends keyof HTMLElementTagNameMap>(tag: K, content = '', className = ''): HTMLElementTagNameMap[K] {
+    const n = document.createElement(tag);
+    n.textContent = content;
+    if (className) n.className = className;
+    return n;
+  }
+
+  function flags(): string {
+    return flagChecks
+      .filter((c) => c.checked)
+      .map((c) => c.value)
+      .join('');
+  }
+
+  function stopWorker(): void {
+    worker?.terminate();
+    worker = null;
+    clearTimeout(timer);
+  }
+
+  function startWorker(): Worker {
+    const w = new Worker(new URL('../../lib/regex-test/worker.ts', import.meta.url), { type: 'module' });
+    w.onmessage = (event: MessageEvent<RunResponse>) => {
+      if (event.data.id !== seq) return;
+      clearTimeout(timer);
+      render(event.data);
+    };
+    w.onerror = (event) => {
+      console.error(event);
+      stopWorker();
+      showError('正規表現を実行できませんでした。ページを読み込み直してから、もう一度試してください。');
+    };
+    return w;
+  }
+
+  function showError(message: string): void {
+    last = null;
+    errorBox.textContent = message;
+    errorBox.hidden = false;
+    resultBox.hidden = true;
+  }
+
+  function run(): void {
+    clearTimeout(pending);
+    pending = undefined;
+    if (pattern.value === '') {
+      errorBox.hidden = true;
+      el('rx-notes').hidden = true;
+      resultBox.hidden = true;
+      last = null;
+      return;
+    }
+    // 前の実行が終わっていなければ、待たずに止めて新しく始める（終わらないパターンの後でも、直せばすぐ試せる）。
+    if (worker && timer !== undefined) stopWorker();
+    worker ??= startWorker();
+    seq++;
+    const request: RunRequest = {
+      id: seq,
+      source: pattern.value,
+      flags: flags(),
+      text: text.value,
+      replacement: replaceOn.checked ? replacement.value : null,
+      limit: MATCH_LIMIT,
+    };
+    const started = performance.now();
+    worker.postMessage(request);
+    el('rx-summary').dataset.started = String(started);
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      timer = undefined;
+      stopWorker();
+      showError(
+        `${TIMEOUT_MS / 1000} 秒たっても終わらなかったので、止めました。「(a+)+」のような、くり返しの中にくり返しがあるパターンは、一致しない文章で探す手間が爆発的に増えます（破滅的なバックトラック）。くり返しを 1 段にするか、[^,]+ のように一致する文字を絞ってください。`,
+      );
+    }, TIMEOUT_MS);
+  }
+
+  function schedule(): void {
+    clearTimeout(pending);
+    pending = setTimeout(run, DELAY_MS);
+  }
+
+  function render(response: RunResponse): void {
+    timer = undefined;
+    const notes = el('rx-notes');
+    el('rx-note-list').replaceChildren(...response.notes.map((n) => node('li', n)));
+    notes.hidden = response.notes.length === 0;
+    if (!response.ok) {
+      showError(response.message);
+      return;
+    }
+    errorBox.hidden = true;
+    last = response;
+    const started = Number(el('rx-summary').dataset.started);
+    const elapsed = Math.round(performance.now() - started);
+    const count = response.matches.length;
+    el('rx-summary').textContent =
+      count === 0
+        ? `一致する所はありません（${elapsed} ms）。`
+        : `${count.toLocaleString()} か所に一致しました${response.truncated ? `（${MATCH_LIMIT.toLocaleString()} か所で打ち切り）` : ''}（${elapsed} ms）。${flags().includes('g') ? '' : 'g フラグが無いので、最初の 1 か所だけを探しています。'}`;
+
+    // 印を付けた文章。一致の前に番号を付け、一致を mark で囲む。
+    const source = text.value;
+    const marked = el('rx-marked');
+    const parts: Node[] = [];
+    let pos = 0;
+    for (const m of response.matches) {
+      if (m.index >= MARK_CHARS) break;
+      if (m.index > pos) parts.push(document.createTextNode(source.slice(pos, m.index)));
+      parts.push(node('span', `[${m.no}]`, 'no'));
+      parts.push(node('mark', source.slice(m.index, m.end)));
+      pos = Math.max(pos, m.end);
+    }
+    const tailEnd = Math.min(source.length, Math.max(pos, MARK_CHARS));
+    if (pos < tailEnd) parts.push(document.createTextNode(source.slice(pos, tailEnd)));
+    if (source.length > MARK_CHARS) parts.push(node('span', `\n…（先頭の ${MARK_CHARS.toLocaleString()} 文字までを出しています）`, 'no'));
+    marked.replaceChildren(...parts);
+
+    const rows = response.matches.slice(0, MAX_ROWS).map((m) => {
+      const tr = node('tr');
+      const groups = m.groups.map((g, i) => `${i + 1}: ${g ?? '（一致なし）'}`).join('\n');
+      const named = Object.entries(m.named)
+        .map(([k, v]) => `${k}: ${v ?? '（一致なし）'}`)
+        .join('\n');
+      tr.append(
+        node('td', String(m.no), 'num mono'),
+        node('td', String(m.line), 'num mono'),
+        node('td', String(m.column), 'num mono'),
+        node('td', String(m.index), 'num mono'),
+        node('td', m.text === '' ? '（長さ 0）' : m.text, 'mono'),
+        node('td', groups, 'mono'),
+        node('td', named, 'mono'),
+      );
+      return tr;
+    });
+    el('rx-table').replaceChildren(...rows);
+    const truncated = el<HTMLParagraphElement>('rx-truncated');
+    truncated.hidden = count <= MAX_ROWS;
+    truncated.textContent = `表には先頭の ${MAX_ROWS.toLocaleString()} か所だけを出しています。コピーは ${count.toLocaleString()} か所すべてです。`;
+
+    el('rx-replace-result').hidden = response.replaced === null;
+    el('rx-copy-replaced').hidden = response.replaced === null;
+    el('rx-replaced').textContent = response.replaced ?? '';
+    el('rx-done').textContent = '';
+    resultBox.hidden = false;
+  }
+
+  function matchesTsv(): string {
+    if (!last) return '';
+    const clean = (v: string | undefined) => (v ?? '').replace(/[\t\r\n]/g, ' ');
+    const rows = [['番号', '行', '桁', '位置', '一致した文字', ...(last.matches[0]?.groups.map((_, i) => `グループ${i + 1}`) ?? [])]];
+    for (const m of last.matches) rows.push([String(m.no), String(m.line), String(m.column), String(m.index), clean(m.text), ...m.groups.map(clean)]);
+    return rows.map((r) => r.join('\t')).join('\r\n') + '\r\n';
+  }
+
+  async function copy(content: string, message: string): Promise<void> {
+    const status = el('rx-done');
+    try {
+      await copyText(content);
+      status.textContent = message;
+    } catch (error) {
+      console.error(error);
+      status.textContent = 'コピーできませんでした。ブラウザでクリップボードへの書き込みを許可してから、もう一度押してください。';
+    }
+  }
+
+  function showSampleNote(): void {
+    const sample = sampleById(sampleSelect.value);
+    el('rx-sample-note').textContent = sample
+      ? `パターン: ${sample.pattern}　通る例: ${sample.pass.join('、')}　通らない例: ${sample.fail.join('、')}。${sample.note}`
+      : '';
+  }
+
+  function insertSample(): void {
+    const sample = sampleById(sampleSelect.value);
+    if (!sample) return;
+    pattern.value = sample.pattern;
+    for (const c of flagChecks) c.checked = sample.flags.includes(c.value);
+    text.value = sampleText(sample);
+    run();
+  }
+
+  const preset = el('rx-preset').dataset;
+  if (preset.sample && sampleById(preset.sample)) {
+    sampleSelect.value = preset.sample;
+    insertSample();
+  }
+  if (preset.replace === 'true') {
+    replaceOn.checked = true;
+    el('rx-replace-field').hidden = false;
+  }
+  showSampleNote();
+
+  pattern.addEventListener('input', schedule);
+  text.addEventListener('input', schedule);
+  replacement.addEventListener('input', schedule);
+  for (const c of flagChecks) c.addEventListener('change', run);
+  replaceOn.addEventListener('change', () => {
+    el('rx-replace-field').hidden = !replaceOn.checked;
+    run();
+  });
+  sampleSelect.addEventListener('change', showSampleNote);
+  el('rx-sample-insert').addEventListener('click', insertSample);
+  el('rx-copy').addEventListener('click', () => void copy(matchesTsv(), '一致の一覧をコピーしました。'));
+  el('rx-copy-replaced').addEventListener('click', () => void copy(last?.replaced ?? '', '置き換えた結果をコピーしました。'));
+</script>
