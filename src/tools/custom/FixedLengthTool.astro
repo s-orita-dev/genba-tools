@@ -1,0 +1,668 @@
+---
+import FileDrop from '../../components/FileDrop.astro';
+import type { OptionValues } from '../types';
+
+interface Props {
+  /** 入口ページの設定。mode（parse・build）、unit（sjis・char）、separator（newline・none）。 */
+  preset: OptionValues;
+}
+
+const { preset } = Astro.props;
+---
+
+<div id="fl-preset" data-mode={preset.mode} data-unit={preset.unit} data-separator={preset.separator} hidden></div>
+
+<h2>項目の定義</h2>
+<div class="field">
+  <label for="unit">長さの数え方</label>
+  <select id="unit">
+    <option value="sjis">Shift_JIS のバイト数（全角 2、半角カナ 1）</option>
+    <option value="char">文字数（全角も 1）</option>
+  </select>
+</div>
+
+<div class="def-wrap">
+  <table class="sheet-table def-table">
+    <thead>
+      <tr><th class="col-no">No</th><th>項目名</th><th class="col-len">長さ</th><th class="col-align">寄せ</th><th class="col-pad">埋め文字</th><th class="col-del"></th></tr>
+    </thead>
+    <tbody id="def-body"></tbody>
+  </table>
+</div>
+<div class="actions def-actions">
+  <button type="button" id="add-field">項目を足す</button>
+  <span id="def-total" class="def-total"></span>
+</div>
+<p class="field-note">埋め文字は、空白のときは空にしておきます。数字の項目なら「0」と右寄せがよく使われます。</p>
+<div class="message" id="def-errors" role="alert" hidden><ul id="def-error-list"></ul></div>
+
+<div class="field">
+  <label for="def-text">定義のテキスト（1 行に「名前,長さ,寄せ,埋め文字」）</label>
+  <textarea id="def-text" class="def-text" spellcheck="false"></textarea>
+  <p class="field-note">設計書の表からコピーした定義を貼り付けて、表に読み込めます。タブ区切りでも読めます。</p>
+</div>
+<div class="actions">
+  <button type="button" id="def-load">テキストを表に読み込む</button>
+  <button type="button" id="def-copy">定義をコピー</button>
+</div>
+<p class="field-note" id="def-status" role="status"></p>
+
+<fieldset class="field mode">
+  <legend>すること</legend>
+  <label><input type="radio" name="fl-mode" value="parse" checked />固定長を表にする</label>
+  <label><input type="radio" name="fl-mode" value="build" />CSV から固定長を作る</label>
+</fieldset>
+
+<section id="parse-panel">
+  <FileDrop id="data-drop" note="固定長のファイル。Shift_JIS・UTF-8 を判定して読みます。20 MB まで。" />
+  <p class="message" id="data-error" role="alert" hidden></p>
+  <div class="field">
+    <label for="data">固定長のデータ</label>
+    <textarea id="data" spellcheck="false" wrap="off" placeholder="ここに貼り付けることもできます"></textarea>
+    <p class="field-note" id="data-name"></p>
+  </div>
+  <div class="field">
+    <label for="separator">1 件の区切り</label>
+    <select id="separator">
+      <option value="newline">改行（1 行が 1 件）</option>
+      <option value="none">改行なし（定義の長さの合計ごとに 1 件）</option>
+    </select>
+  </div>
+
+  <section id="parse-result" hidden>
+    <h2>項目に分けた結果</h2>
+    <dl class="facts" id="parse-facts"></dl>
+    <div class="message" id="parse-issues" role="status" hidden>
+      <p>次の件は、定義と合わない所があります。表では「※」の付いたセルです。</p>
+      <ul id="parse-issue-list"></ul>
+    </div>
+    <div class="data-wrap">
+      <table class="sheet-table data-table" id="parse-table"></table>
+    </div>
+    <p class="field-note" id="parse-truncated" hidden></p>
+    <div class="actions">
+      <button type="button" class="primary" id="parse-copy">表をコピー</button>
+      <button type="button" id="parse-save">CSV で保存</button>
+    </div>
+    <p class="field-note">コピーはタブ区切りです。表計算ソフトにそのまま貼れます。値は埋め文字を取り除いたものです。</p>
+    <p class="field-note" id="parse-done" role="status"></p>
+  </section>
+</section>
+
+<section id="build-panel" hidden>
+  <div class="field">
+    <label for="rows">CSV・TSV</label>
+    <textarea id="rows" spellcheck="false" wrap="off" placeholder="123,山田太郎,ﾔﾏﾀﾞﾀﾛｳ,総務"></textarea>
+    <p class="field-note">Excel からコピーした表（タブ区切り）もそのまま貼れます。列の順は、項目の定義の順に合わせてください。</p>
+  </div>
+  <div class="row">
+    <div class="field">
+      <label for="delimiter">区切り文字</label>
+      <select id="delimiter">
+        <option value="auto">自動（タブがあれば TSV）</option>
+        <option value=",">カンマ（CSV）</option>
+        <option value="tab">タブ（TSV）</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="newline">件の間の改行</label>
+      <select id="newline">
+        <option value="crlf">CRLF（Windows）</option>
+        <option value="lf">LF（Linux・macOS）</option>
+        <option value="none">改行なし</option>
+      </select>
+    </div>
+  </div>
+  <div class="field checks">
+    <label><input type="checkbox" id="has-header" /> 1 行目は見出しなので使わない</label>
+  </div>
+
+  <div class="message" id="build-errors" role="alert" hidden>
+    <p>次の理由で、固定長を作れませんでした。値を直してください。</p>
+    <ul id="build-error-list"></ul>
+  </div>
+  <section id="build-result" hidden>
+    <h2>作った固定長</h2>
+    <dl class="facts" id="build-facts"></dl>
+    <pre class="preview" id="build-preview" tabindex="0" aria-label="作った固定長"></pre>
+    <div class="actions">
+      <button type="button" class="primary" id="build-save">固定長を保存</button>
+      <button type="button" id="build-copy">コピー</button>
+    </div>
+    <p class="field-note" id="build-encoding"></p>
+    <p class="field-note" id="build-done" role="status"></p>
+  </section>
+</section>
+
+<style>
+  .mode {
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: 1.5rem;
+  }
+
+  .mode legend {
+    flex-basis: 100%;
+  }
+
+  .mode label {
+    padding: 0.375rem 1rem;
+    border: 1px solid var(--blueprint);
+    color: var(--blueprint);
+    cursor: pointer;
+  }
+
+  .mode label + label {
+    border-left: 0;
+  }
+
+  .mode label:has(input:checked) {
+    background: var(--blueprint);
+    color: var(--paper);
+    font-weight: 700;
+  }
+
+  .mode label:has(input:focus-visible) {
+    outline: 3px solid var(--blueprint);
+    outline-offset: 2px;
+  }
+
+  .mode input {
+    position: absolute;
+    opacity: 0;
+  }
+
+  /* 定義の表。セルの中の入力欄を、セルいっぱいに広げる。 */
+  .def-wrap,
+  .data-wrap {
+    overflow-x: auto;
+    margin-top: 1rem;
+  }
+
+  .def-table {
+    table-layout: fixed;
+    min-width: 22rem;
+  }
+
+  .def-table :global(td) {
+    padding: 0;
+  }
+
+  .def-table th {
+    padding: 0.25rem 0.375rem;
+    white-space: normal;
+  }
+
+  .def-table :global(td.no) {
+    padding: 0.25rem;
+    text-align: right;
+    background: var(--head);
+    font-size: 0.875rem;
+  }
+
+  .def-table :global(input),
+  .def-table :global(select) {
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    padding: 0.25rem 0.375rem;
+  }
+
+  .def-table :global(td.del) {
+    text-align: center;
+  }
+
+  .def-table :global(td.del button) {
+    border: 0;
+    padding: 0.25rem;
+    width: 100%;
+    font-size: 0.875rem;
+  }
+
+  .col-no {
+    width: 2.25rem;
+  }
+
+  .col-len {
+    width: 3.75rem;
+  }
+
+  .col-align {
+    width: 3.75rem;
+  }
+
+  .col-pad {
+    width: 3.75rem;
+  }
+
+  .col-del {
+    width: 3.25rem;
+  }
+
+  .def-actions {
+    margin-top: -0.75rem;
+  }
+
+  .def-total {
+    margin-top: 1.5rem;
+    font-size: 0.875rem;
+  }
+
+  .def-text {
+    min-height: 6rem;
+  }
+
+  .data-table :global(th),
+  .data-table :global(td) {
+    white-space: pre;
+  }
+
+  .data-table :global(td.no) {
+    text-align: right;
+    background: var(--head);
+  }
+
+  /* 定義と合わないセル。色に加えて「※」を付ける。 */
+  .data-table :global(td.bad) {
+    background: var(--warn-bg);
+    outline: 2px solid var(--warn);
+    outline-offset: -2px;
+  }
+</style>
+
+<script>
+  import { decodeText, detectEncoding, encodeText, ENCODINGS } from '../../lib/encoding/encoding';
+  import {
+    UNIT_LABEL,
+    checkDefinition,
+    compose,
+    decompose,
+    formatDefinition,
+    padLabel,
+    parseDefinition,
+    parseDelimited,
+    toDelimited,
+    type Align,
+    type DecomposeResult,
+    type FieldDef,
+    type Unit,
+  } from '../../lib/fixed-length/fixed-length';
+  import { copyText, el, formatSize, saveFile, wireFileDrop } from '../../lib/ui';
+
+  const MAX_BYTES = 20 * 1024 * 1024;
+  // 表に出す件数の上限。コピーと保存は全件。
+  const MAX_ROWS = 1000;
+  const MAX_ISSUES_SHOWN = 20;
+  const PREVIEW_LINES = 200;
+  const DELAY_MS = 250;
+
+  const SAMPLE: FieldDef[] = [
+    { name: '社員番号', length: 6, align: 'right', pad: '0' },
+    { name: '氏名', length: 10, align: 'left', pad: ' ' },
+    { name: 'カナ', length: 10, align: 'left', pad: ' ' },
+    { name: '部署', length: 4, align: 'left', pad: ' ' },
+  ];
+
+  const unitSelect = el<HTMLSelectElement>('unit');
+  const defBody = el<HTMLTableSectionElement>('def-body');
+  const defTotal = el('def-total');
+  const defErrors = el<HTMLDivElement>('def-errors');
+  const defErrorList = el<HTMLUListElement>('def-error-list');
+  const defText = el<HTMLTextAreaElement>('def-text');
+  const defStatus = el<HTMLParagraphElement>('def-status');
+  const modeRadios = Array.from(document.querySelectorAll<HTMLInputElement>('input[name="fl-mode"]'));
+  const parsePanel = el<HTMLElement>('parse-panel');
+  const buildPanel = el<HTMLElement>('build-panel');
+  const data = el<HTMLTextAreaElement>('data');
+  const separatorSelect = el<HTMLSelectElement>('separator');
+  const parseResult = el<HTMLElement>('parse-result');
+  const parseTable = el<HTMLTableElement>('parse-table');
+  const rowsArea = el<HTMLTextAreaElement>('rows');
+  const delimiterSelect = el<HTMLSelectElement>('delimiter');
+  const newlineSelect = el<HTMLSelectElement>('newline');
+  const hasHeader = el<HTMLInputElement>('has-header');
+  const buildErrors = el<HTMLDivElement>('build-errors');
+  const buildResult = el<HTMLElement>('build-result');
+
+  let defs: FieldDef[] = SAMPLE.map((d) => ({ ...d }));
+  let parsed: DecomposeResult | null = null;
+  let built = '';
+  let pending: ReturnType<typeof setTimeout> | undefined;
+
+  function unit(): Unit {
+    return unitSelect.value === 'char' ? 'char' : 'sjis';
+  }
+
+  function listItems(list: HTMLUListElement, messages: readonly string[]): void {
+    list.replaceChildren(
+      ...messages.map((m) => {
+        const item = document.createElement('li');
+        item.textContent = m;
+        return item;
+      }),
+    );
+  }
+
+  // ---- 定義の表 ----
+
+  function input(type: string, value: string, onInput: (value: string) => void, label: string): HTMLInputElement {
+    const node = document.createElement('input');
+    node.type = type;
+    node.value = value;
+    node.setAttribute('aria-label', label);
+    node.addEventListener('input', () => onInput(node.value));
+    return node;
+  }
+
+  function renderDefTable(): void {
+    defBody.replaceChildren(
+      ...defs.map((def, i) => {
+        const row = document.createElement('tr');
+        const no = document.createElement('td');
+        no.className = 'no';
+        no.textContent = String(i + 1);
+
+        const name = document.createElement('td');
+        name.append(input('text', def.name, (v) => ((def.name = v), defChanged()), `${i + 1} 番目の項目名`));
+
+        const length = document.createElement('td');
+        const lengthInput = input('number', String(def.length), (v) => ((def.length = Number(v)), defChanged()), `${i + 1} 番目の長さ`);
+        lengthInput.min = '1';
+        length.append(lengthInput);
+
+        const align = document.createElement('td');
+        const select = document.createElement('select');
+        select.setAttribute('aria-label', `${i + 1} 番目の寄せ`);
+        for (const [value, label] of [
+          ['left', '左'],
+          ['right', '右'],
+        ]) {
+          const option = document.createElement('option');
+          option.value = value;
+          option.textContent = label;
+          select.append(option);
+        }
+        select.value = def.align;
+        select.addEventListener('change', () => {
+          def.align = select.value as Align;
+          defChanged();
+        });
+        align.append(select);
+
+        // 埋め文字の欄では、空白を空の欄として見せる（空白 1 つは目で見えないため）。
+        const pad = document.createElement('td');
+        pad.append(input('text', def.pad === ' ' ? '' : def.pad, (v) => ((def.pad = v === '' ? ' ' : v), defChanged()), `${i + 1} 番目の埋め文字`));
+
+        const del = document.createElement('td');
+        del.className = 'del';
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = '削除';
+        button.setAttribute('aria-label', `${i + 1} 番目の項目を削除`);
+        button.addEventListener('click', () => {
+          defs.splice(i, 1);
+          renderDefTable();
+          defChanged();
+        });
+        del.append(button);
+
+        row.append(no, name, length, align, pad, del);
+        return row;
+      }),
+    );
+  }
+
+  /** 定義の誤り。誤りがあれば画面に出し、分解と組み立ては止める。 */
+  function definitionErrors(): string[] {
+    const errors = checkDefinition(defs, unit());
+    listItems(defErrorList, errors);
+    defErrors.hidden = errors.length === 0;
+    const total = defs.reduce((sum, d) => sum + (Number.isFinite(d.length) ? d.length : 0), 0);
+    defTotal.textContent = `${defs.length} 項目、合計 ${total.toLocaleString()} ${UNIT_LABEL[unit()]}`;
+    return errors;
+  }
+
+  function defChanged(): void {
+    defText.value = formatDefinition(defs);
+    defStatus.textContent = '';
+    // 定義の欄に打つたびに大きなデータを分け直さないよう、入力が止まってから表を作り直す。
+    schedule();
+  }
+
+  // ---- 分解 ----
+
+  function setFacts(id: string, rows: readonly [string, string][]): void {
+    el(id).replaceChildren(
+      ...rows.flatMap(([term, detail]) => {
+        const dt = document.createElement('dt');
+        dt.textContent = term;
+        const dd = document.createElement('dd');
+        dd.textContent = detail;
+        return [dt, dd];
+      }),
+    );
+  }
+
+  function cell(tag: 'th' | 'td', text: string, className = ''): HTMLTableCellElement {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function renderParse(): void {
+    parsed = null;
+    if (data.value === '' || definitionErrors().length > 0) {
+      parseResult.hidden = true;
+      return;
+    }
+    const result = decompose(data.value, defs, { unit: unit(), separator: separatorSelect.value === 'none' ? 'none' : 'newline' });
+    parsed = result;
+    const label = UNIT_LABEL[unit()];
+
+    setFacts('parse-facts', [
+      ['件数', `${result.records.length.toLocaleString()} 件`],
+      ['1 件の長さ（定義）', `${result.recordLength.toLocaleString()} ${label}`],
+      ['定義と合わない件', `${result.problemCount.toLocaleString()} 件`],
+    ]);
+
+    const withIssues = result.records.filter((r) => r.issues.length > 0 || r.cells.some((c) => c.issue));
+    const issueLines = withIssues.slice(0, MAX_ISSUES_SHOWN).map((r) => {
+      const fieldIssues = r.cells.flatMap((c, i) => (c.issue ? [`「${defs[i].name}」: ${c.issue}`] : []));
+      return `${r.index} 件目: ${[...r.issues, ...fieldIssues].join(' ')}`;
+    });
+    if (withIssues.length > MAX_ISSUES_SHOWN) issueLines.push(`ほか ${withIssues.length - MAX_ISSUES_SHOWN} 件`);
+    listItems(el<HTMLUListElement>('parse-issue-list'), issueLines);
+    el('parse-issues').hidden = withIssues.length === 0;
+
+    const hasRest = result.records.some((r) => r.rest !== '');
+    const head = document.createElement('thead');
+    const headRow = document.createElement('tr');
+    headRow.append(cell('th', separatorSelect.value === 'none' ? '件' : '行'), ...defs.map((d) => cell('th', `${d.name}（${d.length}）`)));
+    if (hasRest) headRow.append(cell('th', '（余り）'));
+    head.append(headRow);
+    const body = document.createElement('tbody');
+    for (const record of result.records.slice(0, MAX_ROWS)) {
+      const row = document.createElement('tr');
+      row.append(cell('td', String(record.index), 'no mono'));
+      for (const c of record.cells) {
+        const td = cell('td', c.issue ? `※${c.value}` : c.value, c.issue ? 'mono bad' : 'mono');
+        if (c.issue) td.title = c.issue;
+        row.append(td);
+      }
+      if (hasRest) row.append(cell('td', record.rest, record.rest ? 'mono bad' : 'mono'));
+      body.append(row);
+    }
+    parseTable.replaceChildren(head, body);
+    const truncated = el<HTMLParagraphElement>('parse-truncated');
+    truncated.hidden = result.records.length <= MAX_ROWS;
+    truncated.textContent = `表には先頭の ${MAX_ROWS.toLocaleString()} 件だけを出しています。コピーと保存は全件です。`;
+    el('parse-done').textContent = '';
+    parseResult.hidden = false;
+  }
+
+  function parsedRows(): string[][] {
+    if (!parsed) return [];
+    return [defs.map((d) => d.name), ...parsed.records.map((r) => r.cells.map((c) => c.value))];
+  }
+
+  // ---- 組み立て ----
+
+  function delimiter(): ',' | '\t' {
+    if (delimiterSelect.value === 'tab') return '\t';
+    if (delimiterSelect.value === ',') return ',';
+    const firstLine = rowsArea.value.split(/\r?\n/, 1)[0] ?? '';
+    return firstLine.includes('\t') ? '\t' : ',';
+  }
+
+  function renderBuild(): void {
+    built = '';
+    buildErrors.hidden = true;
+    if (rowsArea.value.trim() === '' || definitionErrors().length > 0) {
+      buildResult.hidden = true;
+      return;
+    }
+    const rows = parseDelimited(rowsArea.value, delimiter()).filter((row) => !(row.length === 1 && row[0] === ''));
+    const body = hasHeader.checked ? rows.slice(1) : rows;
+    const newline = newlineSelect.value === 'lf' ? '\n' : newlineSelect.value === 'none' ? '' : '\r\n';
+    const result = compose(body, defs, { unit: unit(), newline, firstRowNo: hasHeader.checked ? 2 : 1 });
+    if (!result.ok) {
+      const shown = result.errors.slice(0, MAX_ISSUES_SHOWN);
+      if (result.errors.length > MAX_ISSUES_SHOWN) shown.push(`ほか ${result.errors.length - MAX_ISSUES_SHOWN} 件`);
+      listItems(el<HTMLUListElement>('build-error-list'), shown);
+      buildErrors.hidden = false;
+      buildResult.hidden = true;
+      return;
+    }
+    built = result.value;
+    const total = defs.reduce((sum, d) => sum + d.length, 0);
+    setFacts('build-facts', [
+      ['件数', `${body.length.toLocaleString()} 件`],
+      ['1 件の長さ', `${total.toLocaleString()} ${UNIT_LABEL[unit()]}`],
+    ]);
+    const lines = newline === '' ? [built] : built.split(newline);
+    el('build-preview').textContent = lines.slice(0, PREVIEW_LINES).join('\n') + (lines.length > PREVIEW_LINES ? '\n…' : '');
+    el('build-encoding').textContent = `保存する文字コードは ${unit() === 'sjis' ? ENCODINGS.sjis.label : ENCODINGS.utf8.label} です。表示は先頭の ${PREVIEW_LINES} 件までです。`;
+    el('build-done').textContent = '';
+    buildResult.hidden = false;
+  }
+
+  // ---- 全体 ----
+
+  function currentMode(): 'parse' | 'build' {
+    return modeRadios.find((r) => r.checked)?.value === 'build' ? 'build' : 'parse';
+  }
+
+  function renderNow(): void {
+    clearTimeout(pending);
+    pending = undefined;
+    const mode = currentMode();
+    parsePanel.hidden = mode !== 'parse';
+    buildPanel.hidden = mode !== 'build';
+    if (mode === 'parse') renderParse();
+    else renderBuild();
+  }
+
+  function schedule(): void {
+    clearTimeout(pending);
+    pending = setTimeout(renderNow, DELAY_MS);
+  }
+
+  function flush(): void {
+    if (pending !== undefined) renderNow();
+  }
+
+  async function copy(text: string, statusId: string, message: string): Promise<void> {
+    const status = el(statusId);
+    try {
+      await copyText(text);
+      status.textContent = message;
+    } catch (error) {
+      console.error(error);
+      status.textContent = 'コピーできませんでした。ブラウザでクリップボードへの書き込みを許可してから、もう一度押してください。';
+    }
+  }
+
+  function loadDefinitionText(): void {
+    const result = parseDefinition(defText.value);
+    if (!result.ok) {
+      listItems(defErrorList, result.errors);
+      defErrors.hidden = false;
+      defStatus.textContent = '';
+      return;
+    }
+    defs = result.value;
+    renderDefTable();
+    defChanged();
+    defStatus.textContent = `${defs.length} 項目を表に読み込みました。`;
+  }
+
+  function setup(): void {
+    const preset = el('fl-preset').dataset;
+    if (preset.unit === 'char' || preset.unit === 'sjis') unitSelect.value = preset.unit;
+    if (preset.separator === 'none' || preset.separator === 'newline') separatorSelect.value = preset.separator;
+    const mode = modeRadios.find((r) => r.value === preset.mode);
+    if (mode) mode.checked = true;
+    if (preset.separator === 'none') newlineSelect.value = 'none';
+    renderDefTable();
+    defText.value = formatDefinition(defs);
+  }
+
+  wireFileDrop({
+    id: 'data-drop',
+    maxBytes: MAX_BYTES,
+    onError: (message) => {
+      const box = el('data-error');
+      box.textContent = message;
+      box.hidden = false;
+    },
+    onFile: async (file) => {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const encoding = detectEncoding(bytes);
+      const box = el('data-error');
+      if (!encoding) {
+        box.textContent = `${file.name} は文字として読めませんでした。テキストのファイルを選んでください。`;
+        box.hidden = false;
+        return;
+      }
+      box.hidden = true;
+      data.value = decodeText(bytes, encoding);
+      el('data-name').textContent = `${file.name}（${formatSize(file.size)}、${ENCODINGS[encoding].label}）を読み込みました。`;
+      renderNow();
+    },
+  });
+
+  setup();
+  unitSelect.addEventListener('change', renderNow);
+  for (const radio of modeRadios) radio.addEventListener('change', renderNow);
+  for (const control of [separatorSelect, delimiterSelect, newlineSelect, hasHeader]) control.addEventListener('change', renderNow);
+  data.addEventListener('input', schedule);
+  rowsArea.addEventListener('input', schedule);
+  el('add-field').addEventListener('click', () => {
+    defs.push({ name: `項目${defs.length + 1}`, length: 1, align: 'left', pad: ' ' });
+    renderDefTable();
+    defChanged();
+  });
+  el('def-load').addEventListener('click', loadDefinitionText);
+  el('def-copy').addEventListener('click', () => void copy(formatDefinition(defs), 'def-status', '定義をコピーしました。'));
+  el('parse-copy').addEventListener('click', () => {
+    flush();
+    void copy(toDelimited(parsedRows(), '\t'), 'parse-done', '表をコピーしました。');
+  });
+  el('parse-save').addEventListener('click', () => {
+    flush();
+    saveFile('fixed-length.csv', encodeText(toDelimited(parsedRows(), ','), 'utf8-bom').bytes, 'text/csv');
+    el('parse-done').textContent = 'fixed-length.csv として保存しました（Excel で開ける BOM 付きの UTF-8）。';
+  });
+  el('build-save').addEventListener('click', () => {
+    flush();
+    if (built === '') return;
+    saveFile('fixed-length.txt', encodeText(built, unit() === 'sjis' ? 'sjis' : 'utf8').bytes);
+    el('build-done').textContent = 'fixed-length.txt として保存しました。';
+  });
+  el('build-copy').addEventListener('click', () => {
+    flush();
+    void copy(built, 'build-done', '固定長をコピーしました。');
+  });
+  renderNow();
+</script>

@@ -125,4 +125,36 @@ export const CUSTOM_TOOLS: readonly ToolMeta[] = [
       },
     ],
   },
+  {
+    slug: 'fixed-length',
+    name: '固定長ファイルの表示と作成',
+    summary: '項目の定義に従って固定長のデータを項目ごとの表にします。CSV から固定長を作ることもできます。',
+    category: 'file',
+    entries: [
+      {
+        slug: 'sjis-bytes',
+        title: '固定長ファイルを Shift_JIS のバイト数で区切って表にする',
+        summary: '項目の定義（名前、バイト数、寄せ）を貼って、固定長のデータを項目ごとの表にします。全角文字の途中で切れる所も知らせます。',
+        preset: { mode: 'parse', unit: 'sjis' },
+      },
+      {
+        slug: 'no-newline',
+        title: '改行の無い固定長ファイルを読む',
+        summary: '改行で区切られていない固定長のデータを、定義の長さの合計ごとに 1 件として表にします。',
+        preset: { mode: 'parse', unit: 'sjis', separator: 'none' },
+      },
+      {
+        slug: 'char-count',
+        title: '固定長のデータを文字数で区切る',
+        summary: '全角も 1 文字として数え、文字数で項目に分けます。UTF-8 のデータに使います。',
+        preset: { mode: 'parse', unit: 'char' },
+      },
+      {
+        slug: 'csv-to-fixed',
+        title: 'CSV から固定長ファイルを作る',
+        summary: 'CSV や Excel の表を、項目の定義に従って Shift_JIS の固定長にします。長さを超える値があれば、作る前に知らせます。',
+        preset: { mode: 'build', unit: 'sjis' },
+      },
+    ],
+  },
 ];
