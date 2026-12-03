@@ -124,12 +124,6 @@ export const tool: TextTool = {
   run,
   entries: [
     {
-      slug: 'count-characters',
-      title: '文字数を数える（空白と改行を除いた数も）',
-      summary: '見た目の文字数と、空白と改行を除いた文字数、行数を数えます。UTF-8 と Shift_JIS のバイト数も一緒に出します。',
-      preset: { newline: 'lf', perLine: false },
-    },
-    {
       slug: 'count-per-line',
       title: '行ごとの文字数とバイト数を数える',
       summary: '1 行ずつ、文字数と UTF-8・Shift_JIS のバイト数を表にします。項目ごとの長さを確かめるときに使います。',

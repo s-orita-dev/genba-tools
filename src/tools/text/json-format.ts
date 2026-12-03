@@ -407,12 +407,6 @@ export const tool: TextTool = {
   run,
   entries: [
     {
-      slug: 'pretty',
-      title: 'JSON を整形して読みやすくする',
-      summary: '1 行に詰まった API の応答やログの JSON を、空白 2 つで字下げして出します。間違いがあれば、その行と原因を知らせます。',
-      preset: { mode: 'pretty', indent: '2', sortKeys: false },
-    },
-    {
       slug: 'minify',
       title: 'JSON を 1 行に圧縮する',
       summary: '改行と空白を取り除いて 1 行にします。curl の引数や環境変数に入れるときに使います。',

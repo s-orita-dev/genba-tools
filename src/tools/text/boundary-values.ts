@@ -202,12 +202,6 @@ export const tool: TextTool = {
   run,
   entries: [
     {
-      slug: 'number-range',
-      title: '数値の範囲から境界値を出す',
-      summary: '「1 以上 99 以下」のような数値の範囲から、0・1・2・50・98・99・100 の境界値と同値クラスを出します。',
-      preset: { kind: 'number', min: '1', max: '99', step: '' },
-    },
-    {
       slug: 'decimal-range',
       title: '小数の範囲から境界値を出す（金額・割合）',
       summary: '「0.00 以上 100.00 以下」のような小数の範囲から、0.01 刻みの境界値を出します。浮動小数の誤差は出ません。',

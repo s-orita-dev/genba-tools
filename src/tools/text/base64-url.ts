@@ -358,12 +358,6 @@ export const tool: TextTool = {
   run,
   entries: [
     {
-      slug: 'base64-decode',
-      title: 'Base64 をデコードして文字に戻す',
-      summary: 'Base64 の文字列を UTF-8 の文章に戻します。改行で折り返した Base64 や data URL も読めます。文字でないデータは 16 進で出します。',
-      preset: { operation: 'b64-decode', charset: 'utf8' },
-    },
-    {
       slug: 'url-decode',
       title: 'URL の %E3%81%82 を日本語に戻す',
       summary: 'URL エンコードされた日本語を、1 行ずつ読める文字に戻します。アクセスログの URL をまとめて貼れます。',

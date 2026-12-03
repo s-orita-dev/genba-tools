@@ -160,12 +160,6 @@ export const tool: TextTool = {
   run,
   entries: [
     {
-      slug: 'corporate-number',
-      title: '法人番号が正しいか確かめる',
-      summary: '13 桁の法人番号の、先頭の検査数字が合っているかを確かめます。取引先の一覧をまとめて確かめられます。',
-      preset: { method: 'corporate', mode: 'verify' },
-    },
-    {
       slug: 'make-corporate-number',
       title: 'テスト用の法人番号を作る',
       summary: '12 桁の数字に検査数字を計算して付け、形の正しい 13 桁の法人番号にします。入力チェックのテストデータに使います。',

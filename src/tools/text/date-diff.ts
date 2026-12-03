@@ -186,12 +186,6 @@ export const tool: TextTool = {
   run,
   entries: [
     {
-      slug: 'days-between',
-      title: '2 つの日付の間の日数を数える',
-      summary: '開始日と終了日の差を、日数・週・月と日で出します。1 行に 1 組ずつ、まとめて数えられます。',
-      preset: { mode: 'diff', inclusive: false },
-    },
-    {
       slug: 'period-inclusive',
       title: '初日と最終日を含めた期間の日数',
       summary: '契約期間や作業期間のように、両端の日を含めて数えます。4/1〜4/30 は 30 日、1 か月 0 日になります。',
