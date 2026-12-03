@@ -33,14 +33,15 @@ function span(from: Ymd, to: Ymd): Span {
   return { sign, days: daysFromCivil(end) - daysFromCivil(start), months, restDays };
 }
 
-const signed = (sign: 1 | -1, text: string) => (sign === -1 ? `-${text}` : text);
-
+// 終了日が前のとき、日数は計算に使いやすい「-29日」にする。ほかの列は「-4週1日」だと
+// マイナスが週だけに掛かるように読めるので、全体に「前」を付ける。
 function formatSpan(s: Span): string[] {
+  const before = (text: string) => (s.sign === -1 ? `${text}前` : text);
   return [
-    signed(s.sign, `${s.days}日`),
-    signed(s.sign, `${Math.floor(s.days / 7)}週${s.days % 7}日`),
-    signed(s.sign, `${s.months}か月${s.restDays}日`),
-    signed(s.sign, `${Math.floor(s.months / 12)}年${s.months % 12}か月${s.restDays}日`),
+    `${s.sign === -1 ? '-' : ''}${s.days}日`,
+    before(`${Math.floor(s.days / 7)}週${s.days % 7}日`),
+    before(`${s.months}か月${s.restDays}日`),
+    before(`${Math.floor(s.months / 12)}年${s.months % 12}か月${s.restDays}日`),
   ];
 }
 
@@ -72,7 +73,7 @@ function diffLine(line: string, inclusive: boolean): LineResult {
   const end = inclusive ? addDays(to.value, reversed ? -1 : 1) : to.value;
   const s = span(from.value, end);
   const notes = [from.note, to.note];
-  if (s.sign === -1) notes.push('終了日が開始日より前なので、マイナスで出しています。');
+  if (s.sign === -1) notes.push('終了日が開始日より前なので、日数はマイナスで、ほかの列は「前」を付けて出しています。');
   const note = notes.filter((n) => n !== undefined).join(' ');
   return { ok: true, cells: [formatSeireki(from.value), formatSeireki(to.value), ...formatSpan(s)], note: note || undefined };
 }
