@@ -16,7 +16,9 @@
   "dependencies": {
     "astro": "^7.4.14",
     "encoding-japanese": "^2.5.0",
-    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+    "sql-formatter": "15.10.0",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+    "yaml": "2.9.1"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
