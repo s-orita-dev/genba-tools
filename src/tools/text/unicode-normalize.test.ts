@@ -55,6 +55,41 @@ describe('NFKC と NFKD', () => {
   });
 });
 
+describe('互換漢字（人名・地名の異体字）', () => {
+  // 神（U+FA19）、福（U+FA1B）、塚（U+FA10）、補助面の 丽（U+2F800）。どの形でも別の字に変わる。
+  const NAMES = '\uFA19田 \uFA1B井 大\uFA10 \u{2F800}';
+  const FORMS = ['NFC', 'NFD', 'NFKC', 'NFKD'] as const;
+
+  it.each(FORMS)('%s: 既定では互換漢字を変えず、変えずに残したことを知らせる', (form) => {
+    const result = normalize(NAMES, { form });
+    expect(result.output).toBe(NAMES);
+    expect(result.notes?.at(-1)).toBe('互換漢字（人名・地名の異体字）は変えずに残しました: \uFA19、\uFA1B、\uFA10、\u{2F800}');
+  });
+
+  it.each(FORMS)('%s: 互換漢字を残しても、前後の字は正規化する', (form) => {
+    const input = 'か\u3099\uFA19ｶ\uFA10';
+    const expected = `${'か\u3099'.normalize(form)}\uFA19${'ｶ'.normalize(form)}\uFA10`;
+    expect(normalize(input, { form }).output).toBe(expected);
+  });
+
+  it.each(FORMS)('%s: 設定を外すと互換漢字も変え、変わった字を知らせる', (form) => {
+    const result = normalize(NAMES, { form, keepCompat: false });
+    expect(result.output).toBe('神田 福井 大塚 丽');
+    expect(result.notes?.join('\n')).toContain(
+      '互換漢字（人名・地名の異体字）が別の字に変わりました: \uFA19（U+FA19）→ 神（U+795E）、\uFA1B（U+FA1B）→ 福（U+798F）、\uFA10（U+FA10）→ 塚（U+585A）、\u{2F800}（U+2F800）→ 丽（U+4E3D）',
+    );
+  });
+
+  it('変わらない互換漢字（\uFA11 U+FA11）は、知らせない', () => {
+    expect(normalize('山\uFA11').notes).toEqual(['変わった文字はありません。すでに NFC の形です。']);
+  });
+
+  it('Mac のファイル名の入口ページの設定で、濁点はまとめ、人名の異体字は残す', () => {
+    const preset = tool.entries.find((e) => e.slug === 'mac-filename-dakuten')?.preset ?? {};
+    expect(normalize('\uFA19田_テ\u3099ータ.xlsx', preset).output).toBe('\uFA19田_データ.xlsx');
+  });
+});
+
 describe('境界', () => {
   it('空の入力は空のまま返す', () => {
     expect(normalize('').output).toBe('');
