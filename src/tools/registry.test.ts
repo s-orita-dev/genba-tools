@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TEXT_TOOLS, TOOLS } from './registry';
-import { CATEGORIES, defaultOptions, tablesToTsv } from './types';
+import { CATEGORIES, DATE_OPTION_VALUE, defaultOptions, tablesToTsv } from './types';
 
 describe('ツールの登録簿', () => {
   it('slug が重複していない', () => {
@@ -53,7 +53,15 @@ describe.each(TEXT_TOOLS.map((t) => [t.slug, t] as const))('文字ツール %s',
       for (const [id, value] of Object.entries(entry.preset)) {
         expect(defaults, `${entry.slug} の ${id}`).toHaveProperty(id);
         expect(typeof value, `${entry.slug} の ${id}`).toBe(typeof defaults[id]);
+        // 日付の欄は <input type="date"> なので、YYYY-MM-DD でない値は画面に入らない。
+        if (tool.options.find((o) => o.id === id)?.kind === 'date') expect(value, `${entry.slug} の ${id}`).toMatch(DATE_OPTION_VALUE);
       }
+    }
+  });
+
+  it('日付の設定の最初の値は、YYYY-MM-DD か空文字', () => {
+    for (const option of tool.options) {
+      if (option.kind === 'date') expect(option.default, option.id).toMatch(DATE_OPTION_VALUE);
     }
   });
 

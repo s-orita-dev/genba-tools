@@ -45,6 +45,7 @@ const hidden = (o: OptionDef) => !isOptionShown(o, initial);
             {o.kind === 'text' && (
               <input type="text" id={`opt-${o.id}`} value={String(initial[o.id])} placeholder={o.placeholder} />
             )}
+            {o.kind === 'date' && <input type="date" id={`opt-${o.id}`} value={String(initial[o.id])} />}
             {o.kind === 'number' && (
               <input type="number" id={`opt-${o.id}`} value={String(initial[o.id])} min={o.min} max={o.max} />
             )}

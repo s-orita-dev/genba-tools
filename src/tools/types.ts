@@ -32,7 +32,12 @@ export type OptionDef =
   | (OptionBase & { kind: 'select'; choices: readonly { value: string; label: string }[]; default: string })
   | (OptionBase & { kind: 'checkbox'; default: boolean })
   | (OptionBase & { kind: 'text'; default: string; placeholder?: string })
-  | (OptionBase & { kind: 'number'; default: number; min?: number; max?: number });
+  | (OptionBase & { kind: 'number'; default: number; min?: number; max?: number })
+  /** 日付を選ぶ欄。値は YYYY-MM-DD の文字（未入力は空文字）。optString で取り出す。 */
+  | (OptionBase & { kind: 'date'; default: string });
+
+/** date の設定の値の形。YYYY-MM-DD か、未入力の空文字。 */
+export const DATE_OPTION_VALUE = /^(\d{4}-\d{2}-\d{2})?$/;
 
 /** 設定を画面に出すか。showWhen の無い設定は、いつも出す。 */
 export function isOptionShown(def: OptionDef, values: OptionValues): boolean {

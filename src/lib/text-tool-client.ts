@@ -81,6 +81,8 @@ function readOption(def: OptionDef): OptionValue {
     }
     case 'select':
     case 'text':
+    // 日付の欄は、選んでいれば YYYY-MM-DD、選んでいなければ空文字になる。
+    case 'date':
       return control.value;
   }
 }
@@ -199,7 +201,7 @@ export async function startTextTool(): Promise<void> {
   input?.addEventListener('input', schedule);
   for (const def of tool.options) {
     const control = el(`opt-${def.id}`);
-    control.addEventListener(def.kind === 'text' || def.kind === 'number' ? 'input' : 'change', schedule);
+    control.addEventListener(def.kind === 'text' || def.kind === 'number' || def.kind === 'date' ? 'input' : 'change', schedule);
     // 出し分けは select の値だけで決まる。
     if (def.kind === 'select') control.addEventListener('change', updateShown);
   }
