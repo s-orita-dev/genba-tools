@@ -47,21 +47,21 @@
 
 | slug | 名前 | 形 | 状態 | 入口ページの例 |
 |---|---|---|---|---|
-| `table-to-ddl` | テーブル定義から DDL を作る | 文字 | 未着手 | テーブル定義書から CREATE TABLE を作る（PostgreSQL、MySQL、Oracle） |
-| `csv-to-insert` | CSV から INSERT 文を作る | 文字 | 未着手 | CSV を INSERT 文に、Excel から貼った表を INSERT 文に |
-| `ddl-to-er` | DDL から ER 図を作る | 文字 | 未着手 | CREATE TABLE を Mermaid の ER 図に |
-| `dummy-data` | 日本の氏名・住所のダミーデータ | 文字 | 未着手 | テスト用の氏名を作る、テスト用の住所と電話番号を作る |
+| `table-to-ddl` | テーブル定義から DDL を作る | 文字 | 公開中 | テーブル定義書から CREATE TABLE を作る（PostgreSQL、MySQL、Oracle） |
+| `csv-to-insert` | CSV から INSERT 文を作る | 文字 | 公開中 | CSV を INSERT 文に、Excel から貼った表を INSERT 文に |
+| `ddl-to-er` | DDL から ER 図を作る | 文字 | 公開中 | CREATE TABLE を Mermaid の ER 図に |
+| `dummy-data` | 日本の氏名・住所のダミーデータ | 文字 | 公開中 | テスト用の氏名を作る、テスト用の住所と電話番号を作る |
 | `boundary-values` | 境界値と同値クラスの洗い出し | 文字 | 公開中 | 数値の範囲から境界値を出す、文字数の制限から境界値を出す |
-| `decision-table` | 条件の組み合わせ表を作る | 文字 | 未着手 | 全部の組み合わせを出す、ペアワイズで減らす |
+| `decision-table` | 条件の組み合わせ表を作る | 文字 | 公開中 | 全部の組み合わせを出す、ペアワイズで減らす |
 | `check-digit` | 法人番号・マイナンバーの検査数字 | 文字 | 公開中 | 法人番号が正しいか確かめる、テスト用の法人番号を作る |
-| `sql-format` | SQL の整形 | 文字 | 未着手 | 1 行の SQL を読みやすくする、キーワードを大文字にそろえる |
+| `sql-format` | SQL の整形 | 文字 | 公開中 | 1 行の SQL を読みやすくする、キーワードを大文字にそろえる |
 
 ## 開発の定番
 
 | slug | 名前 | 形 | 状態 | 入口ページの例 |
 |---|---|---|---|---|
 | `json-format` | JSON の整形と検査 | 文字 | 公開中 | JSON を読みやすくする、1 行に詰める、間違いの場所を探す |
-| `json-yaml` | JSON と YAML の変換 | 文字 | 未着手 | JSON を YAML に、YAML を JSON に |
+| `json-yaml` | JSON と YAML の変換 | 文字 | 公開中 | JSON を YAML に、YAML を JSON に |
 | `jwt-decode` | JWT の中身の表示 | 文字 | 公開中 | JWT の有効期限を日本時間で見る |
 | `base64-url` | Base64 と URL エンコードの変換 | 文字 | 公開中 | Base64 を戻す、URL の日本語を戻す |
 | `cron-explain` | cron の書式を日本語で説明 | 文字 | 公開中 | cron の式を読む、次に動く日時を出す |
@@ -83,9 +83,9 @@
 | 文字 | 10 | 10 |
 | 日付とお金 | 6 | 6 |
 | ファイル | 6 | 6 |
-| 設計とテスト | 8 | 2 |
-| 開発の定番 | 6 | 5 |
+| 設計とテスト | 8 | 8 |
+| 開発の定番 | 6 | 6 |
 | AI に渡す前に | 4 | 4 |
-| 合計 | 40 | 33 |
+| 合計 | 40 | 40 |
 
 形の内訳は、文字が 29 個、専用が 11 個です。

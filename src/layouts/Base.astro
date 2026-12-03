@@ -329,6 +329,9 @@ const fullTitle = title === SITE_NAME ? SITE_NAME : `${title} | ${SITE_NAME}`;
 
   .field {
     margin-top: 1rem;
+    /* 中の select や入力欄が、狭い画面で枠の外へ広がらないようにする。 */
+    min-width: 0;
+    max-width: 100%;
   }
 
   .field > label,

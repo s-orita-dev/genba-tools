@@ -362,7 +362,7 @@ function describeField(field: Field, dialect: Dialect): string {
   for (const day of field.nearestWeekdays) texts.push(`${day} 日に最も近い平日`);
   for (const dow of field.lastDows) texts.push(`最後の${WEEKDAY_LONG[dow]}`);
   for (const { dow, n } of field.nthDows) texts.push(`第 ${n} ${WEEKDAY_LONG[dow]}`);
-  return texts.join('、');
+  return [...new Set(texts)].join('、'); // 0,7 のように同じ曜日を 2 度書いたときは、1 度だけ出す。
 }
 
 /** 値だけを並べた項目（0,30 など）の値。範囲や * を含むときは undefined。 */
@@ -393,12 +393,12 @@ function bothDaysSpecified(expr: Expression): boolean {
 
 function describeDay(expr: Expression): string {
   const d = (f: Field) => describeField(f, expr.dialect);
-  const monthPart = expr.month.star && expr.month.parts.every((p) => p.step === 1) ? '' : `${d(expr.month)}の`;
+  const monthPart = expr.month.star && expr.month.parts.every((p) => p.step === 1) ? '' : `${d(expr.month)}の `;
   const yearPart = expr.year && !expr.year.star ? `${d(expr.year)}の` : '';
   let day: string;
   const isAll = (f: Field) => f.raw === '*' || f.raw === '?';
   if (isAll(expr.dom) && isAll(expr.dow)) {
-    day = `${monthPart}毎日`;
+    day = `${monthPart.trimEnd()}毎日`;
   } else if (isAll(expr.dow)) {
     day = `${monthPart || '毎月 '}${d(expr.dom)}`;
   } else if (isAll(expr.dom)) {

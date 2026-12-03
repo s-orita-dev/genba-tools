@@ -209,3 +209,18 @@ describe('大きな入力', () => {
     expect(performance.now() - started).toBeLessThan(3000);
   });
 });
+
+describe('説明文の表記', () => {
+  it('月と日の間に空白を入れる', () => {
+    expect(explain('0 0 31 2 *').output).toContain('説明: 2 月の 31 日、0:00 に動きます。');
+  });
+
+  it('月だけを指定したときは「2 月の毎日」と続ける', () => {
+    expect(explain('0 0 * 2 *').output).toContain('2 月の毎日');
+  });
+
+  it('0 と 7 のように同じ曜日を 2 度書いても、説明には 1 度だけ出す', () => {
+    const { output } = explain('0 0 * * 0,7');
+    expect(output).toContain('説明: 毎週 日曜日、0:00 に動きます。');
+  });
+});
