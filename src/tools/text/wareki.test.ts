@@ -35,14 +35,14 @@ describe('和暦を西暦に', () => {
 
   it('元号が始まる前の日付は変換せず、理由を知らせる', () => {
     const { output, notes } = convert('令和元年4月30日\n平成元年1月7日');
-    expect(output).toBe('\n');
+    expect(output).toBe('（読めません）\n（読めません）');
     expect(notes[0]).toBe('1 行目: 令和元年4月30日はありません。令和は2019年5月1日からです。');
     expect(notes[1]).toContain('平成は1989年1月8日からです');
   });
 
   it('明治5年以前の日付は旧暦なので変換しない。年だけなら変換する', () => {
     const { output, notes } = convert('明治5年12月2日\n明治5年\n明治6年1月1日');
-    expect(output).toBe('\n1872\n1873/01/01');
+    expect(output).toBe('（読めません）\n1872\n1873/01/01');
     expect(notes).toHaveLength(1);
     expect(notes[0]).toContain('旧暦');
   });
@@ -78,13 +78,13 @@ describe('西暦を和暦に', () => {
 
   it('うるう年の 2 月 29 日は変換し、無い日は知らせる', () => {
     const { output, notes } = convert('2024/02/29\n2023/02/29\n1900/02/29\n2000/02/29');
-    expect(output).toBe('令和6年2月29日\n\n\n平成12年2月29日');
+    expect(output).toBe('令和6年2月29日\n（読めません）\n（読めません）\n平成12年2月29日');
     expect(notes).toEqual(['2 行目: 2023年2月29日 という日はありません。', '3 行目: 1900年2月29日 という日はありません。']);
   });
 
   it('明治より前と明治5年以前は変換しない', () => {
     const { output, notes } = convert('1867\n1872/12/31');
-    expect(output).toBe('\n');
+    expect(output).toBe('（読めません）\n（読めません）');
     expect(notes).toHaveLength(2);
   });
 });
@@ -95,10 +95,19 @@ describe('まとめて変換', () => {
   });
 
   it('元の値と並べる設定では、タブで区切る', () => {
-    expect(out('R6.4.1\nあいう', { showInput: true })).toBe('R6.4.1\t2024/04/01\nあいう\t');
+    expect(out('R6.4.1\nあいう', { showInput: true })).toBe('R6.4.1\t2024/04/01\nあいう\t（読めません）');
   });
 
-  it('読めない値は空にして、行番号と書き方の例を知らせる', () => {
+  it.each([false, true])('読めない行があっても、出力の行の数は入力と同じ（元の値と並べる: %s）', (showInput) => {
+    const input = 'abc\nR6.4.1\n2024/02/30\n\n1868/10/23\n2024/04/01\nabc';
+    const lines = out(input, { showInput }).split('\n');
+    expect(lines).toHaveLength(7);
+    expect(lines.map((l) => l.split('\t').at(-1))).toEqual([
+      '（読めません）', '2024/04/01', '（読めません）', '', '（読めません）', '令和6年4月1日', '（読めません）',
+    ]);
+  });
+
+  it('読めない値は「（読めません）」にして、行番号と書き方の例を知らせる', () => {
     const { notes } = convert('2024/13/01\nあいう');
     expect(notes[0]).toBe('1 行目: 2024年13月1日 という日はありません。');
     expect(notes[1]).toContain('令和6年4月1日 の形');

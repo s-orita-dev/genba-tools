@@ -268,6 +268,8 @@ function run(input: string, options: OptionValues): TextResult {
       output = result.value.output;
       if (result.value.note) notes.push(`${i + 1} 行目: ${result.value.note}`);
     } else {
+      // 空にすると、貼り戻したときに空の行と見分けられず、気づかないまま行がずれる。
+      output = '（読めません）';
       notes.push(`${i + 1} 行目: ${result.message}`);
     }
     return showInput ? `${line.trim()}\t${output}` : output;
