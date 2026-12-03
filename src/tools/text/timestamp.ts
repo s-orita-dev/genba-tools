@@ -189,22 +189,10 @@ export const tool: TextTool = {
   run,
   entries: [
     {
-      slug: 'unix-to-jst',
-      title: 'UNIX 時間を日本時間に変換',
-      summary: 'ログや DB の UNIX 時刻（秒でもミリ秒でも）を、日本時間と UTC の日時にします。',
-      preset: { unit: 'auto', format: 'jp' },
-    },
-    {
       slug: 'utc-to-jst',
       title: 'UTC の日時を日本時間に変換',
       summary: '時差の書かれていない日時を UTC として読み、日本時間に直します。サーバーのログを読むときに使います。',
       preset: { assumeZone: 'utc', format: 'jp' },
-    },
-    {
-      slug: 'to-iso8601',
-      title: '日時を ISO 8601 の形に直す',
-      summary: '日時や UNIX 時刻を、2024-04-01T09:00:00+09:00 の形にします。API の仕様書やテストデータに使います。',
-      preset: { format: 'iso' },
     },
   ],
 };

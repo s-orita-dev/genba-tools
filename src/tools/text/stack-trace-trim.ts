@@ -237,12 +237,6 @@ export const tool: TextTool = {
   run,
   entries: [
     {
-      slug: 'fold-framework',
-      title: 'スタックトレースの Spring や Tomcat の行を畳む',
-      summary: 'フレームワークの行を「… 12 行（フレームワーク）」にまとめ、自分のコードの行と Caused by を読みやすくします。例外の起きた所のフレームは残します。',
-      preset: { mode: 'framework', keepFirst: true },
-    },
-    {
       slug: 'shortest',
       title: 'スタックトレースをチケットや AI に貼れる長さにする',
       summary: '例外の起きた所も含めて、フレームワークの行をすべて畳みます。障害の報告やチャットに貼るときに、要らない行を減らします。',
