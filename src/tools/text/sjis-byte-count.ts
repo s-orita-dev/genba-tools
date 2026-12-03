@@ -69,12 +69,6 @@ export const tool: TextTool = {
   run,
   entries: [
     {
-      slug: 'count-bytes',
-      title: 'Shift_JIS のバイト数を数える（全角は 2 バイト）',
-      summary: '行ごとと合計のバイト数を出します。Excel の LENB と同じく、全角は 2 バイト、半角は 1 バイトで数えます。',
-      preset: { limit: 0, onlyOver: false },
-    },
-    {
       slug: 'find-over-limit',
       title: '指定のバイト数を超える行を探す',
       summary: 'DB の項目や固定長ファイルの桁数を超える行だけを出します。上限は最初 20 バイトです。項目に合わせて変えてください。',
