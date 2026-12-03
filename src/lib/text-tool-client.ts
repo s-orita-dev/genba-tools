@@ -1,5 +1,5 @@
 // 文字ツールの共通の画面（TextToolPage.astro）の動き。
-import type { OptionDef, OptionValue, OptionValues, TextTable, TextTool } from '../tools/types';
+import { isOptionShown, type OptionDef, type OptionValue, type OptionValues, type TextTable, type TextTool } from '../tools/types';
 import { copyText, el, saveFile } from './ui';
 
 // ツールごとに分けて読み込む。開いたページのツールの分だけが送られる。
@@ -184,12 +184,28 @@ export async function startTextTool(): Promise<void> {
     status.textContent = `${tool.output.fileName} として保存しました。`;
   }
 
+  /** showWhen の設定を、いまの値に合わせて出し入れする。全部隠れた組は、組ごと隠す。 */
+  function updateShown(): void {
+    const values = options();
+    for (const def of tool.options) {
+      const wrapper = document.querySelector<HTMLElement>(`[data-option="${def.id}"]`);
+      if (wrapper) wrapper.hidden = !isOptionShown(def, values);
+    }
+    for (const group of document.querySelectorAll<HTMLElement>('[data-option-group]')) {
+      group.hidden = [...group.querySelectorAll<HTMLElement>('[data-option]')].every((wrapper) => wrapper.hidden);
+    }
+  }
+
   input?.addEventListener('input', schedule);
   for (const def of tool.options) {
     const control = el(`opt-${def.id}`);
     control.addEventListener(def.kind === 'text' || def.kind === 'number' ? 'input' : 'change', schedule);
+    // 出し分けは select の値だけで決まる。
+    if (def.kind === 'select') control.addEventListener('change', updateShown);
   }
   el('tt-copy').addEventListener('click', () => void copy());
   el('tt-save').addEventListener('click', save);
+  // 戻るボタンで開き直すと、ブラウザが前の選択を入れ直すことがある。その値に合わせる。
+  updateShown();
   render();
 }

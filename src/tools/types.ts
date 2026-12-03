@@ -21,6 +21,11 @@ interface OptionBase {
   label: string;
   /** 入力欄の下に出す補足。 */
   note?: string;
+  /**
+   * ほかの select の設定の値が合うときだけ、この設定を出す。片方の向きでしか使わない設定に付ける。
+   * 隠れている間も、値はそのまま run に渡る。
+   */
+  showWhen?: { id: string; equals: string | readonly string[] };
 }
 
 export type OptionDef =
@@ -28,6 +33,14 @@ export type OptionDef =
   | (OptionBase & { kind: 'checkbox'; default: boolean })
   | (OptionBase & { kind: 'text'; default: string; placeholder?: string })
   | (OptionBase & { kind: 'number'; default: number; min?: number; max?: number });
+
+/** 設定を画面に出すか。showWhen の無い設定は、いつも出す。 */
+export function isOptionShown(def: OptionDef, values: OptionValues): boolean {
+  if (!def.showWhen) return true;
+  const { id, equals } = def.showWhen;
+  const value = values[id];
+  return typeof equals === 'string' ? value === equals : equals.some((e) => e === value);
+}
 
 /** 用途別の入口ページ。同じツールを、決まった設定で開く。 */
 export interface Entry {

@@ -34,6 +34,20 @@ describe.each(TEXT_TOOLS.map((t) => [t.slug, t] as const))('文字ツール %s',
     }
   });
 
+  it('showWhen は、同じツールのほかの select の id と、その選択肢にある値だけを使う', () => {
+    for (const option of tool.options) {
+      if (!option.showWhen) continue;
+      const { id, equals } = option.showWhen;
+      const target = tool.options.find((o) => o.id === id);
+      expect(id, `${option.id} の showWhen`).not.toBe(option.id);
+      expect(target?.kind, `${option.id} の showWhen.id（${id}）`).toBe('select');
+      const values = target?.kind === 'select' ? target.choices.map((c) => c.value) : [];
+      for (const value of typeof equals === 'string' ? [equals] : equals) {
+        expect(values, `${option.id} の showWhen.equals`).toContain(value);
+      }
+    }
+  });
+
   it('入口ページの設定は、定義にある id と、同じ型の値だけを使う', () => {
     for (const entry of tool.entries) {
       for (const [id, value] of Object.entries(entry.preset)) {

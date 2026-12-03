@@ -464,7 +464,10 @@ const fullTitle = title === SITE_NAME ? SITE_NAME : `${title} | ${SITE_NAME}`;
     padding-left: 1.75rem;
   }
 
-  .notice[hidden] {
+  /* display を指定した部品でも、hidden を付けたら隠す（文字ツールの設定の出し分けなど）。 */
+  .notice[hidden],
+  [data-option][hidden],
+  [data-option-group][hidden] {
     display: none;
   }
 

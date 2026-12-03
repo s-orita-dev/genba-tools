@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tableResult, tablesToTsv } from './types';
+import { isOptionShown, tableResult, tablesToTsv, type OptionDef } from './types';
 
 describe('tablesToTsv', () => {
   it('見出しの行と値の行をタブで区切り、表と表の間に空の行を入れる', () => {
@@ -24,8 +24,31 @@ describe('tablesToTsv', () => {
 });
 
 describe('tableResult', () => {
-  it('output を表から作り、notes を一緒に返す', () => {
+  it('output を表から作り、warnings と notes を一緒に返す', () => {
     const tables = [{ columns: ['a'], rows: [['1']] }];
-    expect(tableResult(tables, { notes: ['説明'] })).toEqual({ ok: true, output: 'a\n1', tables, notes: ['説明'] });
+    expect(tableResult(tables, { warnings: ['注意'], notes: ['説明'] })).toEqual({
+      ok: true,
+      output: 'a\n1',
+      tables,
+      warnings: ['注意'],
+      notes: ['説明'],
+    });
+  });
+});
+
+describe('isOptionShown', () => {
+  const base: OptionDef = { kind: 'checkbox', id: 'x', label: 'x', default: false };
+
+  it('showWhen の無い設定は、いつも出す', () => {
+    expect(isOptionShown(base, {})).toBe(true);
+  });
+
+  it('1 つの値か、値の並びのどれかに合うときだけ出す', () => {
+    const one: OptionDef = { ...base, showWhen: { id: 'mode', equals: 'add' } };
+    const many: OptionDef = { ...base, showWhen: { id: 'mode', equals: ['asc', 'desc'] } };
+    expect(isOptionShown(one, { mode: 'add' })).toBe(true);
+    expect(isOptionShown(one, { mode: 'diff' })).toBe(false);
+    expect(isOptionShown(many, { mode: 'desc' })).toBe(true);
+    expect(isOptionShown(many, { mode: 'none' })).toBe(false);
   });
 });
