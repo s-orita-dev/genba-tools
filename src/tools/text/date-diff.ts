@@ -57,7 +57,10 @@ function splitPair(line: string): [string, string] | undefined {
   return undefined;
 }
 
-type LineResult = { ok: true; cells: string[]; note?: string } | { ok: false; message: string };
+/** warnings は読み替えたこと（改元後の日付、月末に寄せた日）、notes は出し方の説明。 */
+type LineResult = { ok: true; cells: string[]; warnings: string[]; notes: string[] } | { ok: false; message: string };
+
+const defined = (values: readonly (string | undefined)[]) => values.filter((v): v is string => v !== undefined);
 
 function diffLine(line: string, inclusive: boolean): LineResult {
   const pair = splitPair(line);
@@ -72,10 +75,9 @@ function diffLine(line: string, inclusive: boolean): LineResult {
   const reversed = daysFromCivil(to.value) < daysFromCivil(from.value);
   const end = inclusive ? addDays(to.value, reversed ? -1 : 1) : to.value;
   const s = span(from.value, end);
-  const notes = [from.note, to.note];
-  if (s.sign === -1) notes.push('終了日が開始日より前なので、日数はマイナスで、ほかの列は「前」を付けて出しています。');
-  const note = notes.filter((n) => n !== undefined).join(' ');
-  return { ok: true, cells: [formatSeireki(from.value), formatSeireki(to.value), ...formatSpan(s)], note: note || undefined };
+  const notes = s.sign === -1 ? ['終了日が開始日より前なので、日数はマイナスで、ほかの列は「前」を付けて出しています。'] : [];
+  const cells = [formatSeireki(from.value), formatSeireki(to.value), ...formatSpan(s)];
+  return { ok: true, cells, warnings: defined([from.note, to.note]), notes };
 }
 
 type Unit = 'day' | 'week' | 'month' | 'year';
@@ -97,7 +99,7 @@ function addLine(line: string, amount: number, unit: Unit): LineResult {
     }
   }
   if (!isValidYmd(result)) return { ok: false, message: '結果が 1 年から 9999 年の範囲を超えます。' };
-  return { ok: true, cells: [showDate(date.value), showDate(result)], note };
+  return { ok: true, cells: [showDate(date.value), showDate(result)], warnings: defined([note]), notes: [] };
 }
 
 function run(input: string, options: OptionValues): TextResult {
@@ -113,20 +115,23 @@ function run(input: string, options: OptionValues): TextResult {
   const header =
     mode === 'add' ? ['元の日付', label] : ['開始日', inclusive ? '終了日（含む）' : '終了日', '日数', '週と日', '月と日', '年と月と日'];
   const rows: string[][] = [];
+  const warnings: string[] = [];
   const notes: string[] = [];
   input.split(/\r?\n/).forEach((line, i) => {
     if (line.trim() === '') return;
+    const at = (text: string) => `${i + 1} 行目: ${text}`;
     const result = mode === 'add' ? addLine(line, amount, unit) : diffLine(line, inclusive);
     if (result.ok) {
       rows.push(result.cells);
-      if (result.note) notes.push(`${i + 1} 行目: ${result.note}`);
+      warnings.push(...result.warnings.map(at));
+      notes.push(...result.notes.map(at));
     } else {
       rows.push([line.trim(), '（読めません）']);
-      notes.push(`${i + 1} 行目: ${result.message}`);
+      warnings.push(at(result.message));
     }
   });
-  if (rows.length === 0) return { ok: true, output: '', notes };
-  return tableResult([{ columns: header, rows }], { notes });
+  if (rows.length === 0) return { ok: true, output: '', warnings, notes };
+  return tableResult([{ columns: header, rows }], { warnings, notes });
 }
 
 export const tool: TextTool = {

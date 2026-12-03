@@ -46,7 +46,7 @@ describe('上限', () => {
   it('上限を超えた行を知らせ、差を出す', () => {
     const result = count('12345\nあいう\nabc', { limit: 5 });
     expect(rows(result.output).map((r) => r[2])).toEqual(['0', '1', '-2']);
-    expect(result.notes).toContain('上限の 5 バイトを超えた行が 1 行あります（2 行目）。');
+    expect(result.warnings).toContain('上限の 5 バイトを超えた行が 1 行あります（2 行目）。');
   });
 
   it('超えた行だけを出せる', () => {
@@ -67,13 +67,13 @@ describe('Shift_JIS で表せない文字', () => {
   it('表せない文字は、文字と行を知らせ、「?」の 1 バイトで数える', () => {
     const result = count('a😀\n鷗外');
     expect(rows(result.output).map((r) => r[1])).toEqual(['2', '3']);
-    const note = result.notes?.find((n) => n.includes('表せない'));
+    const note = result.warnings?.find((n) => n.includes('表せない'));
     expect(note).toContain('😀（U+1F600、1 行目）');
     expect(note).toContain('鷗（U+9DD7、2 行目）');
   });
 
   it('波ダッシュのように、別の文字に置き換わるものを知らせる', () => {
-    expect(count('10〜20').notes?.join('\n')).toContain('〜（U+301C）→ ～（U+FF5E）');
+    expect(count('10〜20').warnings?.join('\n')).toContain('〜（U+301C）→ ～（U+FF5E）');
   });
 
   it('表せる文字だけなら、注意を出さない', () => {

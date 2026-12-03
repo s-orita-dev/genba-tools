@@ -212,14 +212,14 @@ function run(input: string, options: OptionValues): TextResult {
       return { ok: true, output: hanToZen(input) };
     case 'zen-to-han': {
       const { output, kept } = zenToHan(input, optBoolean(options, 'includeHiragana'));
-      const notes = kept.size > 0 ? [`半角カタカナの無い文字は、そのまま残しました: ${[...kept].join('、')}`] : [];
-      return { ok: true, output, notes };
+      const warnings = kept.size > 0 ? [`半角カタカナの無い文字は、そのまま残しました: ${[...kept].join('、')}`] : [];
+      return { ok: true, output, warnings };
     }
     case 'romaji-to-hira':
     case 'romaji-to-kata': {
       const { output, unknown } = romajiToHira(input);
-      const notes = unknown.size > 0 ? [`かなにできない綴りは、そのまま残しました: ${[...unknown].join('、')}`] : [];
-      return { ok: true, output: mode === 'romaji-to-kata' ? hiraToKata(output) : output, notes };
+      const warnings = unknown.size > 0 ? [`かなにできない綴りは、そのまま残しました: ${[...unknown].join('、')}`] : [];
+      return { ok: true, output: mode === 'romaji-to-kata' ? hiraToKata(output) : output, warnings };
     }
     default:
       return { ok: false, message: '変換の向きが選ばれていません。変換の向きを選んでください。' };

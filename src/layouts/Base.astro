@@ -432,6 +432,42 @@ const fullTitle = title === SITE_NAME ? SITE_NAME : `${title} | ${SITE_NAME}`;
     padding-left: 1.25rem;
   }
 
+  /*
+   * 説明やまとめ（文字ツールの notes など）。設計書の「備考」の欄の形にする。
+   * 左に薄い青の項目名のセル、右に白い値のセル。失敗や注意ではないので、赤は使わない。
+   */
+  .notice {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    margin: 1rem 0 0;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    font-size: 0.875rem;
+  }
+
+  .notice::before {
+    content: '備考';
+    padding: 0.5rem 0.75rem;
+    background: var(--head);
+    border-right: 1px solid var(--rule);
+  }
+
+  .notice > p,
+  .notice > ul {
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .notice > ul {
+    padding-left: 1.75rem;
+  }
+
+  .notice[hidden] {
+    display: none;
+  }
+
   /* チェックボックスを横に並べる。 */
   .checks label {
     display: inline-block;

@@ -67,6 +67,7 @@ function run(input: string, options: OptionValues): TextResult {
 
   const columns = ['明細', '税率', '税抜', '消費税', '税込'];
   const rows: string[][] = [];
+  const warnings: string[] = [];
   const notes: string[] = [];
   const items: { rate: bigint; amount: bigint; result: Amounts }[] = [];
 
@@ -74,7 +75,7 @@ function run(input: string, options: OptionValues): TextResult {
     if (line.trim() === '') return;
     const parsed = parseLine(line, defaultRate);
     if (!parsed.ok) {
-      notes.push(`${i + 1} 行目: ${parsed.message}`);
+      warnings.push(`${i + 1} 行目: ${parsed.message}`);
       rows.push([line.trim(), '（読めません）']);
       return;
     }
@@ -82,7 +83,7 @@ function run(input: string, options: OptionValues): TextResult {
     items.push({ rate: parsed.rate, amount: parsed.amount, result });
     rows.push([line.trim(), `${parsed.rate}%`, yen(result.excluded), yen(result.tax), yen(result.included)]);
   });
-  if (rows.length === 0) return { ok: true, output: '', notes };
+  if (rows.length === 0) return { ok: true, output: '', warnings, notes };
   const tables: TextTable[] = [{ title: '明細', columns, rows }];
 
   notes.push(`端数は${ROUNDING_LABEL[rounding]}にしています。`);
@@ -115,7 +116,7 @@ function run(input: string, options: OptionValues): TextResult {
         : `明細ごとに丸めると、税率ごとにまとめて丸めた場合より、消費税が ${differences.join('、')}なります。インボイス制度では、税率ごとにまとめて 1 回だけ丸めます。`,
     );
   }
-  return tableResult(tables, { notes });
+  return tableResult(tables, { warnings, notes });
 }
 
 export const tool: TextTool = {

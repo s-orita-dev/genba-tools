@@ -141,16 +141,17 @@ function run(input: string, options: OptionValues): TextResult {
   const breakdown = [...counts].map(([kind, n]) => `${KIND_LABEL[kind]} ${n}`).join('、');
   const columnNote = replace ? '' : '列は、行の先頭からの文字数です。';
   const notes = [`${found} か所見つかりました（${breakdown}）。${columnNote}`];
-  if (!replace && found > MAX_ROWS) notes.push(`先頭の ${MAX_ROWS} か所だけを表にしています。`);
+  const warnings: string[] = [];
+  if (!replace && found > MAX_ROWS) warnings.push(`先頭の ${MAX_ROWS} か所だけを表にしています。`);
   if (unresolved > 0) {
-    notes.push(
+    warnings.push(
       replace
         ? `置き換えの候補が無い ${unresolved} か所は、元の文字のまま残しました。`
         : `置き換えの候補が無いものが ${unresolved} か所あります。別の書き方に直してください。`,
     );
   }
-  if (replace) return { ok: true, output: replaced.join('\n'), notes };
-  return tableResult([{ columns: ['行', '列', '文字', 'コードポイント', '種類', '置き換えの候補'], rows }], { notes });
+  if (replace) return { ok: true, output: replaced.join('\n'), warnings, notes };
+  return tableResult([{ columns: ['行', '列', '文字', 'コードポイント', '種類', '置き換えの候補'], rows }], { warnings, notes });
 }
 
 export const tool: TextTool = {

@@ -84,6 +84,7 @@ function run(input: string, options: OptionValues): TextResult {
 
   const header = ['入力', '人月', '人日', '時間', ...(showPeriod ? ['人数', '期間（月）', '期間（日）'] : [])];
   const rows: string[][] = [];
+  const warnings: string[] = [];
   const notes: string[] = [];
   let rounded = false;
   const show = (value: Ratio) => {
@@ -96,7 +97,7 @@ function run(input: string, options: OptionValues): TextResult {
     if (p === undefined) return;
     const line = lines[i]?.trim() ?? '';
     if (!p.ok) {
-      notes.push(`${i + 1} 行目: ${p.message}`);
+      warnings.push(`${i + 1} 行目: ${p.message}`);
       rows.push([line, '（読めません）']);
       return;
     }
@@ -111,10 +112,10 @@ function run(input: string, options: OptionValues): TextResult {
     rows.push(cells);
   });
 
-  if (rows.length === 0) return { ok: true, output: '', notes };
+  if (rows.length === 0) return { ok: true, output: '', warnings, notes };
   notes.push(`1 人月 = ${daysPerMonth} 人日 = ${formatRatio(hoursPerMonth).text} 時間で換算しました。`);
   if (rounded) notes.push('割り切れない値は、小数第 2 位までに四捨五入しています。');
-  return tableResult([{ columns: header, rows }], { notes });
+  return tableResult([{ columns: header, rows }], { warnings, notes });
 }
 
 export const tool: TextTool = {

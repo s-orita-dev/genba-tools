@@ -7,7 +7,7 @@ function make(overrides: OptionValues) {
   if (!result.ok) throw new Error(result.message);
   const [boundary = '', classes = ''] = result.output.split('\n\n');
   const table = (text: string) => text.split('\n').map((r) => r.split('\t'));
-  return { boundary: table(boundary), classes: table(classes), notes: result.notes ?? [] };
+  return { boundary: table(boundary), classes: table(classes), warnings: result.warnings ?? [], notes: result.notes ?? [] };
 }
 
 const failure = (overrides: OptionValues) => tool.run('', { ...defaultOptions(tool.options), ...overrides });
@@ -102,9 +102,9 @@ describe('文字数', () => {
   });
 
   it('長すぎる見本は省いて知らせる', () => {
-    const { boundary, notes } = make({ kind: 'length', min: '1', max: '10000' });
+    const { boundary, warnings } = make({ kind: 'length', min: '1', max: '10000' });
     expect(boundary[0]).toEqual(['区分', '文字数', '期待する結果']);
-    expect(notes[0]).toContain('見本は省きました');
+    expect(warnings[0]).toContain('見本は省きました');
   });
 
   it('整数でない文字数は受け付けない', () => {

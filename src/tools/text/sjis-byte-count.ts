@@ -101,24 +101,20 @@ function run(input: string, options: OptionValues): TextResult {
   // 改行は、貼り付けた文章のとおりの長さで数える（CRLF は 2 バイト、LF と CR は 1 バイト）。
   const newlineBytes = (input.match(/\r\n|\n|\r/g) ?? []).reduce((sum, nl) => sum + nl.length, 0);
   const notes = [`${lines.length} 行、合計 ${total} バイトです（改行を含めると ${total + newlineBytes} バイト）。`];
-  if (limit > 0) {
-    notes.push(
-      over.length === 0
-        ? `上限の ${limit} バイトを超えた行はありません。`
-        : `上限の ${limit} バイトを超えた行が ${over.length} 行あります（${listNumbers(over)} 行目）。`,
-    );
-  }
+  const warnings: string[] = [];
+  if (limit > 0 && over.length === 0) notes.push(`上限の ${limit} バイトを超えた行はありません。`);
+  if (over.length > 0) warnings.push(`上限の ${limit} バイトを超えた行が ${over.length} 行あります（${listNumbers(over)} 行目）。`);
   if (missing.size > 0) {
     const chars = [...missing].map(([char, at]) => `${char}（${codePointLabel(char)}、${listNumbers(at)} 行目）`);
-    notes.push(
+    warnings.push(
       `Shift_JIS で表せない文字が ${missing.size} 種類あります。変換すると「?」の 1 バイトになるので、1 バイトとして数えています: ${chars.join('、')}`,
     );
   }
   if (altered.size > 0) {
     const chars = [...altered].map(([char, sjis]) => `${char}（${codePointLabel(char)}）→ ${sjis.becomes}（${codePointLabel(sjis.becomes)}）`);
-    notes.push(`Shift_JIS にすると別の文字に置き換わるものがあります: ${chars.join('、')}`);
+    warnings.push(`Shift_JIS にすると別の文字に置き換わるものがあります: ${chars.join('、')}`);
   }
-  return tableResult([{ columns: ['行', 'バイト数', '上限との差', '内容'], rows }], { notes });
+  return tableResult([{ columns: ['行', 'バイト数', '上限との差', '内容'], rows }], { warnings, notes });
 }
 
 export const tool: TextTool = {

@@ -6,7 +6,7 @@ function calc(input: string, overrides: OptionValues = {}) {
   const result = tool.run(input, { ...defaultOptions(tool.options), ...overrides });
   if (!result.ok) throw new Error(result.message);
   const [header, ...rows] = result.output.split('\n');
-  return { header, rows: rows.map((r) => r.split('\t')), notes: result.notes ?? [] };
+  return { header, rows: rows.map((r) => r.split('\t')), warnings: result.warnings ?? [], notes: result.notes ?? [] };
 }
 
 describe('換算', () => {
@@ -86,11 +86,11 @@ describe('人数で割った期間', () => {
 
 describe('受け付けない入力', () => {
   it('読めない行は「（読めません）」にして、理由を知らせる', () => {
-    const { rows, notes } = calc('-1人月\n3人週\n6人月 0人\nたくさん');
+    const { rows, warnings } = calc('-1人月\n3人週\n6人月 0人\nたくさん');
     expect(rows.every((r) => r[1] === '（読めません）')).toBe(true);
-    expect(notes[0]).toContain('0 以上の数');
-    expect(notes[1]).toContain('単位「人週」');
-    expect(notes[2]).toContain('1 人以上');
+    expect(warnings[0]).toContain('0 以上の数');
+    expect(warnings[1]).toContain('単位「人週」');
+    expect(warnings[2]).toContain('1 人以上');
   });
 
   it('人数が整数でないときは、理由を返す', () => {
@@ -99,6 +99,6 @@ describe('受け付けない入力', () => {
   });
 
   it('空の入力は空のまま返す', () => {
-    expect(tool.run('', defaultOptions(tool.options))).toEqual({ ok: true, output: '', notes: [] });
+    expect(tool.run('', defaultOptions(tool.options))).toEqual({ ok: true, output: '', warnings: [], notes: [] });
   });
 });

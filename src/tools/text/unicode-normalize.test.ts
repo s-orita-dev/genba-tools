@@ -47,7 +47,7 @@ describe('NFKC と NFKD', () => {
   });
 
   it('元に戻せないことを知らせる', () => {
-    expect(normalize('①', { form: 'NFKC' }).notes?.at(-1)).toContain('元に戻せない');
+    expect(normalize('①', { form: 'NFKC' }).warnings?.at(-1)).toContain('元に戻せない');
   });
 
   it('NFKD は濁点を分ける', () => {
@@ -75,7 +75,7 @@ describe('互換漢字（人名・地名の異体字）', () => {
   it.each(FORMS)('%s: 設定を外すと互換漢字も変え、変わった字を知らせる', (form) => {
     const result = normalize(NAMES, { form, keepCompat: false });
     expect(result.output).toBe('神田 福井 大塚 丽');
-    expect(result.notes?.join('\n')).toContain(
+    expect(result.warnings?.join('\n')).toContain(
       '互換漢字（人名・地名の異体字）が別の字に変わりました: \uFA19（U+FA19）→ 神（U+795E）、\uFA1B（U+FA1B）→ 福（U+798F）、\uFA10（U+FA10）→ 塚（U+585A）、\u{2F800}（U+2F800）→ 丽（U+4E3D）',
     );
   });

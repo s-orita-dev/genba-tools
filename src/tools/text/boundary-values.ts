@@ -151,7 +151,7 @@ function run(_input: string, options: OptionValues): TextResult {
   if (kind === 'length') {
     const result = lengthRows(minText, maxText, optString(options, 'sampleChar'));
     if (!result.ok) return result;
-    return tableResult(result.value.tables, { notes: result.value.note ? [result.value.note] : [] });
+    return tableResult(result.value.tables, { warnings: result.value.note ? [result.value.note] : [] });
   }
   const result = kind === 'date' ? dateRows(minText, maxText) : numberRows(minText, maxText, clean('step'));
   if (!result.ok) return result;

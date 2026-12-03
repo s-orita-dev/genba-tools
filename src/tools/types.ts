@@ -70,7 +70,12 @@ export type TextResult =
       output: string;
       /** 結果の表。あれば画面は output の代わりに表を出す。 */
       tables?: readonly TextTable[];
-      /** 結果と一緒に知らせたいこと。例: 「3 文字は変換できませんでした」 */
+      /**
+       * 見落とすと困ること。赤い枠で出す。結果が入力の情報を失った、読めない行があった、
+       * 上限を超えて一部だけ出した、別の文字に変わった、など。例: 「3 文字は変換できずに残しました」
+       */
+      warnings?: readonly string[];
+      /** 数え方や前提の説明、件数のまとめ。備考の枠で出す。例: 「12 行を 10 行にしました」 */
       notes?: readonly string[];
     }
   /** 入力が受け付けられないとき。何が起きたかと、次にすることを書く。 */
@@ -92,7 +97,7 @@ export function tablesToTsv(tables: readonly TextTable[]): string {
 /** 表を結果にする。output は表から作るので、表とコピーする文字が食い違わない。 */
 export function tableResult(
   tables: readonly TextTable[],
-  extra: { notes?: readonly string[] } = {},
+  extra: { warnings?: readonly string[]; notes?: readonly string[] } = {},
 ): Extract<TextResult, { ok: true }> {
   return { ok: true, output: tablesToTsv(tables), tables, ...extra };
 }

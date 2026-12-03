@@ -6,7 +6,7 @@ function calc(input: string, overrides: OptionValues = {}) {
   const result = tool.run(input, { ...defaultOptions(tool.options), ...overrides });
   if (!result.ok) throw new Error(result.message);
   const [header, ...rows] = result.output.split('\n');
-  return { header, rows: rows.map((r) => r.split('\t')), notes: result.notes ?? [] };
+  return { header, rows: rows.map((r) => r.split('\t')), warnings: result.warnings ?? [], notes: result.notes ?? [] };
 }
 
 /** 1 行目の明細の [税抜, 消費税, 税込]。 */
@@ -75,11 +75,11 @@ describe('行の書き方', () => {
   });
 
   it('読めない行、1 円未満、対応していない税率を知らせる', () => {
-    const { rows, notes } = calc('なし\n100.5\n1000 5%');
+    const { rows, warnings } = calc('なし\n100.5\n1000 5%');
     expect(rows.every((r) => r[1] === '（読めません）')).toBe(true);
-    expect(notes[0]).toContain('金額を読めません');
-    expect(notes[1]).toContain('1 円未満');
-    expect(notes[2]).toContain('5%');
+    expect(warnings[0]).toContain('金額を読めません');
+    expect(warnings[1]).toContain('1 円未満');
+    expect(warnings[2]).toContain('5%');
   });
 });
 
@@ -116,5 +116,5 @@ describe('明細ごとの丸めと、税率ごとにまとめた丸め', () => {
 });
 
 it('空の入力は空のまま返す', () => {
-  expect(tool.run('', defaultOptions(tool.options))).toEqual({ ok: true, output: '', notes: [] });
+  expect(tool.run('', defaultOptions(tool.options))).toEqual({ ok: true, output: '', warnings: [], notes: [] });
 });

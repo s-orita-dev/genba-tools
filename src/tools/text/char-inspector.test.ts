@@ -112,6 +112,6 @@ describe('境界', () => {
     inspect(input, { target: 'all' });
     expect(performance.now() - started).toBeLessThan(5000);
     expect(result.output.split('\n')).toHaveLength(10001);
-    expect(result.notes).toContain('200000 文字のうち、先頭の 10000 文字だけを表にしています。');
+    expect(result.warnings).toContain('200000 文字のうち、先頭の 10000 文字だけを表にしています。');
   });
 });

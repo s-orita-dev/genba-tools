@@ -51,7 +51,7 @@ describe('全角カタカナと半角カタカナ', () => {
   it('半角の無い字は残し、その字を知らせる', () => {
     const result = convertFull('ヰヱヵ', { mode: 'zen-to-han' });
     expect(result.output).toBe('ヰヱヵ');
-    expect(result.notes?.[0]).toContain('ヰ、ヱ、ヵ');
+    expect(result.warnings?.[0]).toContain('ヰ、ヱ、ヵ');
   });
 
   it('ひらがなは、設定したときだけ半角カタカナにする', () => {
@@ -105,7 +105,7 @@ describe('ローマ字', () => {
   it('読めない綴りは残して知らせる。数字や記号はそのまま', () => {
     const result = convertFull('qa ka 2024-01', { mode: 'romaji-to-hira' });
     expect(result.output).toBe('qa か 2024-01');
-    expect(result.notes?.[0]).toContain('qa');
+    expect(result.warnings?.[0]).toContain('qa');
   });
 });
 

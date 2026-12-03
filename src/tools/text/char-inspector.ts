@@ -134,9 +134,9 @@ function run(input: string, options: OptionValues): TextResult {
   if (counts.size > 0) {
     notes.push(`見えない文字や紛らわしい空白が ${[...counts.values()].reduce((a, b) => a + b, 0)} 個あります: ${[...counts].map(([k, n]) => `${k} ${n}`).join('、')}`);
   }
-  if (found > MAX_ROWS) notes.push(`${found} 文字のうち、先頭の ${MAX_ROWS} 文字だけを表にしています。`);
+  const warnings = found > MAX_ROWS ? [`${found} 文字のうち、先頭の ${MAX_ROWS} 文字だけを表にしています。`] : [];
   notes.push('列は行の先頭からの文字数です。改行は表に出しません。');
-  return tableResult([{ columns: ['行', '列', '文字', 'コードポイント', 'UTF-8', 'UTF-16', 'Shift_JIS', '種類', '名前'], rows }], { notes });
+  return tableResult([{ columns: ['行', '列', '文字', 'コードポイント', 'UTF-8', 'UTF-16', 'Shift_JIS', '種類', '名前'], rows }], { warnings, notes });
 }
 
 export const tool: TextTool = {

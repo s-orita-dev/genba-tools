@@ -5,7 +5,7 @@ import { civilFromDays, daysFromCivil, parseDate, tool, weekdayOf } from './ware
 function convert(input: string, overrides: OptionValues = {}) {
   const result = tool.run(input, { ...defaultOptions(tool.options), ...overrides });
   if (!result.ok) throw new Error(result.message);
-  return { output: result.output, notes: result.notes ?? [] };
+  return { output: result.output, warnings: result.warnings ?? [] };
 }
 
 const out = (input: string, overrides: OptionValues = {}) => convert(input, overrides).output;
@@ -28,23 +28,23 @@ describe('和暦を西暦に', () => {
   });
 
   it('元号の終わりを過ぎた日付は、変換したうえで本当の元号を知らせる', () => {
-    const { output, notes } = convert('平成31年5月1日');
+    const { output, warnings } = convert('平成31年5月1日');
     expect(output).toBe('2019/05/01');
-    expect(notes).toEqual(['1 行目: 平成31年5月1日は令和元年5月1日のことです（平成は2019年4月30日まで）。']);
+    expect(warnings).toEqual(['1 行目: 平成31年5月1日は令和元年5月1日のことです（平成は2019年4月30日まで）。']);
   });
 
   it('元号が始まる前の日付は変換せず、理由を知らせる', () => {
-    const { output, notes } = convert('令和元年4月30日\n平成元年1月7日');
+    const { output, warnings } = convert('令和元年4月30日\n平成元年1月7日');
     expect(output).toBe('（読めません）\n（読めません）');
-    expect(notes[0]).toBe('1 行目: 令和元年4月30日はありません。令和は2019年5月1日からです。');
-    expect(notes[1]).toContain('平成は1989年1月8日からです');
+    expect(warnings[0]).toBe('1 行目: 令和元年4月30日はありません。令和は2019年5月1日からです。');
+    expect(warnings[1]).toContain('平成は1989年1月8日からです');
   });
 
   it('明治5年以前の日付は旧暦なので変換しない。年だけなら変換する', () => {
-    const { output, notes } = convert('明治5年12月2日\n明治5年\n明治6年1月1日');
+    const { output, warnings } = convert('明治5年12月2日\n明治5年\n明治6年1月1日');
     expect(output).toBe('（読めません）\n1872\n1873/01/01');
-    expect(notes).toHaveLength(1);
-    expect(notes[0]).toContain('旧暦');
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('旧暦');
   });
 
   it('年だけを西暦の年にする', () => {
@@ -77,15 +77,15 @@ describe('西暦を和暦に', () => {
   });
 
   it('うるう年の 2 月 29 日は変換し、無い日は知らせる', () => {
-    const { output, notes } = convert('2024/02/29\n2023/02/29\n1900/02/29\n2000/02/29');
+    const { output, warnings } = convert('2024/02/29\n2023/02/29\n1900/02/29\n2000/02/29');
     expect(output).toBe('令和6年2月29日\n（読めません）\n（読めません）\n平成12年2月29日');
-    expect(notes).toEqual(['2 行目: 2023年2月29日 という日はありません。', '3 行目: 1900年2月29日 という日はありません。']);
+    expect(warnings).toEqual(['2 行目: 2023年2月29日 という日はありません。', '3 行目: 1900年2月29日 という日はありません。']);
   });
 
   it('明治より前と明治5年以前は変換しない', () => {
-    const { output, notes } = convert('1867\n1872/12/31');
+    const { output, warnings } = convert('1867\n1872/12/31');
     expect(output).toBe('（読めません）\n（読めません）');
-    expect(notes).toHaveLength(2);
+    expect(warnings).toHaveLength(2);
   });
 });
 
@@ -108,9 +108,9 @@ describe('まとめて変換', () => {
   });
 
   it('読めない値は「（読めません）」にして、行番号と書き方の例を知らせる', () => {
-    const { notes } = convert('2024/13/01\nあいう');
-    expect(notes[0]).toBe('1 行目: 2024年13月1日 という日はありません。');
-    expect(notes[1]).toContain('令和6年4月1日 の形');
+    const { warnings } = convert('2024/13/01\nあいう');
+    expect(warnings[0]).toBe('1 行目: 2024年13月1日 という日はありません。');
+    expect(warnings[1]).toContain('令和6年4月1日 の形');
   });
 
   it('空の入力は空のまま返す', () => {

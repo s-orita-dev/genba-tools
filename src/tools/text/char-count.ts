@@ -93,10 +93,10 @@ function run(input: string, options: OptionValues): TextResult {
   const notes = [
     '文字数は見た目の 1 文字で数えます（「が」を濁点で分けて書いた字や、家族の絵文字も 1 文字）。JavaScript や Java の length は UTF-16 の長さ、Python の len はコードポイント数と同じです。',
   ];
-  if ([...new Set(input)].some((char) => sjisOf(char).status === 'missing')) {
-    notes.push('Shift_JIS で表せない文字は、「?」の 1 バイトとして数えています。');
-  }
-  return tableResult(tables, { notes });
+  const warnings = [...new Set(input)].some((char) => sjisOf(char).status === 'missing')
+    ? ['Shift_JIS で表せない文字は、「?」の 1 バイトとして数えています。']
+    : [];
+  return tableResult(tables, { warnings, notes });
 }
 
 export const tool: TextTool = {

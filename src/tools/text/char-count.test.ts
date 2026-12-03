@@ -54,7 +54,7 @@ describe('バイト数', () => {
   });
 
   it('Shift_JIS で表せない文字があるときは、数え方を知らせる', () => {
-    expect(countFull('😀').notes?.join('\n')).toContain('「?」の 1 バイト');
+    expect(countFull('😀').warnings?.join('\n')).toContain('「?」の 1 バイト');
     expect(countFull('あ').notes).toHaveLength(1);
   });
 });

@@ -17,6 +17,18 @@ function cell(tag: 'th' | 'td', text: string): HTMLElement {
   return node;
 }
 
+/** 知らせの枠（<div><ul></ul></div>）に箇条書きを入れる。無ければ枠ごと隠す。 */
+function showList(box: HTMLElement, items: readonly string[]): void {
+  box.querySelector('ul')?.replaceChildren(
+    ...items.map((text) => {
+      const item = document.createElement('li');
+      item.textContent = text;
+      return item;
+    }),
+  );
+  box.hidden = items.length === 0;
+}
+
 /** 表を描く。描いた行の数を返す。limit を超える分は描かない。 */
 function renderTable(table: TextTable, limit: number): { node: HTMLElement; shown: number } {
   const wrap = document.createElement('div');
@@ -82,8 +94,8 @@ export async function startTextTool(): Promise<void> {
   const input = tool.input ? el<HTMLTextAreaElement>('tt-input') : null;
   const errorBox = el('tt-error');
   const resultBox = el('tt-result');
+  const warningsBox = el('tt-warnings');
   const notesBox = el('tt-notes');
-  const notesList = notesBox.querySelector('ul');
   const outputView = el('tt-output');
   const tablesView = el('tt-tables');
   const truncated = el('tt-truncated');
@@ -140,15 +152,8 @@ export async function startTextTool(): Promise<void> {
       truncated.hidden = !cut;
     }
 
-    const notes = result.notes ?? [];
-    notesList?.replaceChildren(
-      ...notes.map((note) => {
-        const item = document.createElement('li');
-        item.textContent = note;
-        return item;
-      }),
-    );
-    notesBox.hidden = notes.length === 0;
+    showList(warningsBox, result.warnings ?? []);
+    showList(notesBox, result.notes ?? []);
     resultBox.hidden = false;
   }
 

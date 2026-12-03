@@ -6,7 +6,7 @@ function calc(input: string, overrides: OptionValues = {}) {
   const result = tool.run(input, { ...defaultOptions(tool.options), ...overrides });
   if (!result.ok) throw new Error(result.message);
   const [header, ...rows] = result.output.split('\n');
-  return { header, rows: rows.map((r) => r.split('\t')), notes: result.notes ?? [] };
+  return { header, rows: rows.map((r) => r.split('\t')), warnings: result.warnings ?? [], notes: result.notes ?? [] };
 }
 
 describe('2 つの日付の差', () => {
@@ -58,10 +58,10 @@ describe('2 つの日付の差', () => {
   });
 
   it('読めない行は「（読めません）」にして、理由を知らせる', () => {
-    const { rows, notes } = calc('2024/04/01\n2024/02/30 2024/03/01');
+    const { rows, warnings } = calc('2024/04/01\n2024/02/30 2024/03/01');
     expect(rows).toEqual([['2024/04/01', '（読めません）'], ['2024/02/30 2024/03/01', '（読めません）']]);
-    expect(notes[0]).toContain('2 つ並べて');
-    expect(notes[1]).toBe('2 行目: 2024年2月30日 という日はありません。');
+    expect(warnings[0]).toContain('2 つ並べて');
+    expect(warnings[1]).toBe('2 行目: 2024年2月30日 という日はありません。');
   });
 });
 
@@ -89,9 +89,9 @@ describe('日付に足す・引く', () => {
   });
 
   it('1/31 の 1 か月後は月末に寄せて知らせる', () => {
-    const { rows, notes } = add('2024/01/31\n2023/01/31\n2024/01/15', 1, 'month');
+    const { rows, warnings } = add('2024/01/31\n2023/01/31\n2024/01/15', 1, 'month');
     expect(rows.map((r) => r[1])).toEqual(['2024/02/29（木）', '2023/02/28（火）', '2024/02/15（木）']);
-    expect(notes).toEqual(['1 行目: 2024年2月31日は無いので、月末の2024年2月29日にしました。', '2 行目: 2023年2月31日は無いので、月末の2023年2月28日にしました。']);
+    expect(warnings).toEqual(['1 行目: 2024年2月31日は無いので、月末の2024年2月29日にしました。', '2 行目: 2023年2月31日は無いので、月末の2023年2月28日にしました。']);
   });
 
   it('年をまたぐ月の足し引きと、うるう日の 1 年後', () => {
@@ -101,13 +101,13 @@ describe('日付に足す・引く', () => {
   });
 
   it('範囲を超える結果と、整数でない数は受け付けない', () => {
-    expect(add('9999/12/31', 1, 'day').notes[0]).toContain('9999 年');
+    expect(add('9999/12/31', 1, 'day').warnings[0]).toContain('9999 年');
     const result = tool.run('2024/04/01', { ...defaultOptions(tool.options), mode: 'add', amount: 1.5 });
     expect(result).toEqual({ ok: false, message: expect.stringContaining('整数') });
   });
 });
 
 it('空の入力は空のまま返す', () => {
-  expect(tool.run('', defaultOptions(tool.options))).toEqual({ ok: true, output: '', notes: [] });
-  expect(tool.run('\n\n', defaultOptions(tool.options))).toEqual({ ok: true, output: '', notes: [] });
+  expect(tool.run('', defaultOptions(tool.options))).toEqual({ ok: true, output: '', warnings: [], notes: [] });
+  expect(tool.run('\n\n', defaultOptions(tool.options))).toEqual({ ok: true, output: '', warnings: [], notes: [] });
 });

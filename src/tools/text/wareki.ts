@@ -258,7 +258,8 @@ function run(input: string, options: OptionValues): TextResult {
     gannen: optBoolean(options, 'gannen'),
   };
   const showInput = optBoolean(options, 'showInput');
-  const notes: string[] = [];
+  // 読み替えた日付（改元後の日付など）と読めない行は、見落とすと行の値を取り違えるので、どれも注意として出す。
+  const warnings: string[] = [];
   // 結果は入力と同じ行に出す。Excel の列に貼り戻したときに、行がずれないようにするため。
   const rows = input.split(/\r?\n/).map((line, i): string[] => {
     // 空の行は空のまま残す。元の値と並べるときも、タブを入れない空の行にする。
@@ -267,17 +268,17 @@ function run(input: string, options: OptionValues): TextResult {
     let output = '';
     if (result.ok) {
       output = result.value.output;
-      if (result.value.note) notes.push(`${i + 1} 行目: ${result.value.note}`);
+      if (result.value.note) warnings.push(`${i + 1} 行目: ${result.value.note}`);
     } else {
       // 空にすると、貼り戻したときに空の行と見分けられず、気づかないまま行がずれる。
       output = '（読めません）';
-      notes.push(`${i + 1} 行目: ${result.message}`);
+      warnings.push(`${i + 1} 行目: ${result.message}`);
     }
     return showInput ? [line.trim(), output] : [output];
   });
-  if (!showInput) return { ok: true, output: rows.map((row) => row[0] ?? '').join('\n'), notes };
+  if (!showInput) return { ok: true, output: rows.map((row) => row[0] ?? '').join('\n'), warnings };
   // 見出しの行は付けない。Excel の列に貼り戻したとき、入力と同じ行に結果が来るようにする。
-  return tableResult([{ columns: ['元の値', '変換した結果'], rows, columnsInOutput: false }], { notes });
+  return tableResult([{ columns: ['元の値', '変換した結果'], rows, columnsInOutput: false }], { warnings });
 }
 
 export const tool: TextTool = {
