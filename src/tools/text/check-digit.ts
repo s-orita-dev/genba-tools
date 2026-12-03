@@ -10,6 +10,8 @@ interface Method {
   position: 'first' | 'last';
   /** 検査数字を除いた数字の並びから、検査数字を出す。 */
   compute(base: readonly number[]): number;
+  /** 番号の前に付くことのある印。読み飛ばして、そのことを知らせる。 */
+  prefix?: { pattern: RegExp; label: string };
 }
 
 /** 右から 1 桁目、2 桁目…の順に、数字と、その位置（1 から）を渡す。 */
@@ -23,6 +25,8 @@ const METHODS = {
     label: '法人番号（13 桁）',
     lengths: [13],
     position: 'first',
+    // インボイスの登録番号は「T + 法人番号」。全角の Ｔ と小文字は NFKC でそろえた後の t も読む。
+    prefix: { pattern: /^t/i, label: '先頭の T（インボイスの登録番号の印）' },
     compute: (base) => 9 - (sumFromRight(base, (n) => (n % 2 === 1 ? 1 : 2)) % 9),
   },
   // 総務省令の計算式。右から n 桁目に、n が 1〜6 なら n + 1、7〜11 なら n − 5 を掛けて足し、11 で割った余りが 0 か 1 なら 0、それ以外は 11 から引く。
@@ -96,8 +100,12 @@ function run(input: string, options: OptionValues): TextResult {
   input.split(/\r?\n/).forEach((line, i) => {
     const text = line.normalize('NFKC').trim();
     if (text === '') return;
-    // 番号の途中のハイフンと空白は読み飛ばす。
-    const compact = text.replace(/[\s-]/g, '');
+    // 番号の途中のハイフンの類と空白は読み飛ばす。NFKC では ‐（U+2010）や ー などが残るので、文字を並べて指定する。
+    let compact = text.replace(/[\s\-‐‑‒–—―−－ｰー]/g, '');
+    if (method.prefix && method.prefix.pattern.test(compact)) {
+      compact = compact.replace(method.prefix.pattern, '');
+      notes.push(`${i + 1} 行目: ${method.prefix.label}を読み飛ばしました。`);
+    }
     const row: Row = /^\d+$/.test(compact)
       ? (mode === 'append' ? append : check)(Array.from(compact, Number), method)
       : { ok: false, message: `「${text}」に数字でない文字があります。数字だけで入れてください（ハイフンと空白は読み飛ばします）。` };
