@@ -10,18 +10,6 @@ export const CUSTOM_TOOLS: readonly ToolMeta[] = [
     category: 'text',
     entries: [
       {
-        slug: 'sjis-to-utf8',
-        title: 'Shift_JIS を UTF-8 に変換',
-        summary: 'Shift_JIS のファイルを、BOM の無い UTF-8 で保存し直します。',
-        preset: { to: 'utf8' },
-      },
-      {
-        slug: 'utf8-to-sjis',
-        title: 'UTF-8 を Shift_JIS に変換',
-        summary: 'UTF-8 のファイルを Shift_JIS で保存し直します。Shift_JIS で表せない文字は、保存する前に知らせます。',
-        preset: { to: 'sjis' },
-      },
-      {
         slug: 'csv-for-excel',
         title: 'Excel で文字化けしない CSV にする',
         summary: 'CSV を BOM 付きの UTF-8 で保存し直します。Excel でそのまま開いても文字化けしません。',
@@ -67,12 +55,6 @@ export const CUSTOM_TOOLS: readonly ToolMeta[] = [
     summary: '2 つの文章を行ごとに比べ、変わった行の中の違う文字まで示します。差分は unified 形式でコピー・保存できます。',
     category: 'text',
     entries: [
-      {
-        slug: 'config-files',
-        title: '2 つの設定ファイルの違いを見る',
-        summary: '変更前と変更後の設定ファイルを横に並べて、変わった行と文字を示します。',
-        preset: { view: 'side' },
-      },
       {
         slug: 'ignore-whitespace',
         title: '空白や字下げの違いを無視して比べる',
