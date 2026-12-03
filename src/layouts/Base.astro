@@ -361,6 +361,8 @@ const fullTitle = title === SITE_NAME ? SITE_NAME : `${title} | ${SITE_NAME}`;
     background: var(--field);
     border: 1px solid var(--rule);
     padding: 0.3125rem 0.625rem;
+    /* 選択肢の文言が長い select でも、狭い画面でページが横にはみ出さないようにする。 */
+    max-width: 100%;
   }
 
   textarea {
