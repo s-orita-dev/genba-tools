@@ -362,12 +362,6 @@ export const tool: TextTool = {
   run,
   entries: [
     {
-      slug: 'excel-to-insert',
-      title: 'Excel のテストデータを INSERT 文にする',
-      summary: 'Excel の表を見出しの行ごとコピーして貼ると、PostgreSQL の INSERT 文にします。00123 のような先頭が 0 の値は文字のまま残します。',
-      preset: { dialect: 'postgresql', statement: 'insert', delimiter: 'tab' },
-    },
-    {
       slug: 'oracle-insert-all',
       title: 'CSV を Oracle の INSERT 文にする（INSERT ALL）',
       summary: 'CSV を Oracle の INSERT ALL の文にします。日付は TO_DATE で、改行は CHR(10) とつないで書きます。',

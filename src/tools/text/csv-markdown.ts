@@ -291,18 +291,6 @@ export const tool: TextTool = {
   run,
   entries: [
     {
-      slug: 'csv-to-markdown',
-      title: 'CSV を Markdown の表に変換',
-      summary: 'CSV を Markdown の表にします。引用符で囲んだ値のカンマや改行も 1 つのセルとして扱い、改行は <br> にします。タブ区切りを貼っても読めます。',
-      preset: { direction: 'to-markdown', delimiter: 'auto', header: true },
-    },
-    {
-      slug: 'excel-to-markdown-table',
-      title: 'Excel からコピーした表を Markdown にする',
-      summary: 'Excel のセルを選んでコピーし、そのまま貼ると Markdown の表になります。セルの中の改行も <br> にして 1 つのセルに収めます。',
-      preset: { direction: 'to-markdown', delimiter: 'tab', header: true },
-    },
-    {
       slug: 'markdown-to-csv',
       title: 'Markdown の表を CSV に変換',
       summary: 'Markdown の表を CSV にします。<br> は値の中の改行に、\\| は | に戻し、カンマや改行を含む値は引用符で囲みます。',

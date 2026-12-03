@@ -585,24 +585,5 @@ export const tool: TextTool = {
   ],
   output: { label: 'Mermaid の ER 図', fileName: 'er.md' },
   run,
-  entries: [
-    {
-      slug: 'mermaid-er-for-github',
-      title: 'CREATE TABLE を Mermaid の ER 図にする（GitHub の Markdown に貼る）',
-      summary: 'DDL を貼ると、```mermaid で囲んだ ER 図の文にします。GitHub の README や Issue に貼ると、そのまま図として表示されます。',
-      preset: { title: 'logical', fence: true },
-    },
-    {
-      slug: 'mermaid-er-plain',
-      title: 'DDL から Mermaid の erDiagram の文を作る（囲みなし）',
-      summary: 'Markdown の囲みを付けずに、erDiagram から始まる文だけを出します。Mermaid の文だけを受け付ける所に貼るときに使います。',
-      preset: { fence: false },
-    },
-    {
-      slug: 'physical-names-only',
-      title: 'DDL から物理名だけの ER 図を作る',
-      summary: '表の見出しを物理名だけにします。古い Mermaid で見出しの別名が読めないときにも使えます。',
-      preset: { title: 'physical', fence: true },
-    },
-  ],
+  entries: [],
 };
