@@ -390,12 +390,6 @@ export const tool: TextTool = {
   run,
   entries: [
     {
-      slug: 'all-combinations',
-      title: '条件の全部の組み合わせを出す',
-      summary: '因子と水準から、全部の組み合わせ（直積）を No. と「期待する結果」の列付きで出します。Excel のテスト仕様書にそのまま貼れます。',
-      preset: { mode: 'all', layout: 'cases' },
-    },
-    {
       slug: 'pairwise',
       title: 'ペアワイズ法でテストケースを減らす',
       summary: 'どの 2 つの因子の、どの水準の組も 1 回は出るようにして、組み合わせの数を減らします。元の数と減らした後の数を出します。',

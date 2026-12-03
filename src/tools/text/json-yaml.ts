@@ -408,23 +408,10 @@ export const tool: TextTool = {
   run,
   entries: [
     {
-      slug: 'yaml-to-json',
-      title: 'YAML を JSON に変換（Kubernetes のマニフェスト、docker-compose）',
-      summary:
-        'マニフェストや docker-compose.yml を JSON にします。ポートの 22:22、no、0755 のように、古いツールで値が変わる書き方を行と列で知らせます。',
-      preset: { direction: 'yaml-to-json', jsonIndent: '2' },
-    },
-    {
       slug: 'json-to-yaml',
       title: 'JSON を YAML に変換（引用符が要る値には引用符を付ける）',
       summary: '"no" や "010" のように、引用符を外すと別の値になる文字列には引用符を付けます。日本語はそのまま出します。',
       preset: { direction: 'json-to-yaml', yamlIndent: '2' },
-    },
-    {
-      slug: 'yaml-to-json-one-line',
-      title: 'YAML を 1 行の JSON にする（kubectl patch や環境変数に）',
-      summary: 'YAML を改行の無い JSON にします。kubectl patch -p や、環境変数に JSON を入れるときに使います。',
-      preset: { direction: 'yaml-to-json', jsonIndent: 'min' },
     },
   ],
 };
