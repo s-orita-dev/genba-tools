@@ -2,11 +2,16 @@
 // ツールのページと、用途別の入口ページの共通の中身。
 import Base from '../layouts/Base.astro';
 import BusinessDaysTool from '../tools/custom/BusinessDaysTool.astro';
+import CsvViewerTool from '../tools/custom/CsvViewerTool.astro';
 import EncodingTool from '../tools/custom/EncodingTool.astro';
 import ExcelToMarkdownTool from '../tools/custom/ExcelToMarkdownTool.astro';
+import FileHashTool from '../tools/custom/FileHashTool.astro';
 import FixedLengthTool from '../tools/custom/FixedLengthTool.astro';
+import LogFilterTool from '../tools/custom/LogFilterTool.astro';
 import MaskingTool from '../tools/custom/MaskingTool.astro';
+import RegexTestTool from '../tools/custom/RegexTestTool.astro';
 import TextDiffTool from '../tools/custom/TextDiffTool.astro';
+import ZenginTool from '../tools/custom/ZenginTool.astro';
 import { getTextTool, getTool } from '../tools/registry';
 import { CATEGORIES } from '../tools/types';
 import TextToolPage from './TextToolPage.astro';
@@ -24,6 +29,11 @@ const CUSTOM_COMPONENTS = {
   'text-diff': TextDiffTool,
   'business-days': BusinessDaysTool,
   'fixed-length': FixedLengthTool,
+  zengin: ZenginTool,
+  'csv-viewer': CsvViewerTool,
+  'file-hash': FileHashTool,
+  'regex-test': RegexTestTool,
+  'log-filter': LogFilterTool,
 } as const;
 
 const { slug, entrySlug } = Astro.props;

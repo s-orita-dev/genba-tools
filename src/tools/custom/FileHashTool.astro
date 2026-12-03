@@ -1,0 +1,601 @@
+---
+import FileDrop from '../../components/FileDrop.astro';
+import type { OptionValues } from '../types';
+
+interface Props {
+  /** 入口ページの設定。mode（files・compare・text）、algorithm（sha256・sha1・sha512・md5・crc32）で最初に選ぶ方式。 */
+  preset: OptionValues;
+}
+
+const { preset } = Astro.props;
+---
+
+<div id="fh-preset" data-mode={preset.mode} data-algorithm={preset.algorithm} hidden></div>
+
+<fieldset class="field mode">
+  <legend>すること</legend>
+  <label><input type="radio" name="fh-mode" value="files" checked />ファイルのハッシュ値を出す</label>
+  <label><input type="radio" name="fh-mode" value="compare" />2 つのファイルを比べる</label>
+  <label><input type="radio" name="fh-mode" value="text" />文字のハッシュ値を出す</label>
+</fieldset>
+
+<fieldset class="field checks" id="fh-algos">
+  <legend>方式</legend>
+  <label><input type="checkbox" value="sha256" checked /> SHA-256</label>
+  <label><input type="checkbox" value="sha1" /> SHA-1</label>
+  <label><input type="checkbox" value="sha512" /> SHA-512</label>
+  <label><input type="checkbox" value="md5" /> MD5</label>
+  <label><input type="checkbox" value="crc32" /> CRC32</label>
+  <p class="field-note" id="fh-limit-note"></p>
+</fieldset>
+
+<section id="fh-files-panel">
+  <FileDrop id="fh-drop" note="いくつでもまとめて選べます。ファイルは端末の中で読むだけで、どこにも送りません。" />
+  <p class="message" id="fh-error" role="alert" hidden></p>
+  <div class="field">
+    <label for="fh-expected">期待する値（配布元に書かれたハッシュ値）</label>
+    <input type="text" id="fh-expected" class="mono expected" spellcheck="false" placeholder="例: 9f86d081884c7d65…（大文字小文字と空白の違いは無視します）" />
+    <p class="field-note">「SHA256 (file.zip) = …」や sha256sum・certutil の出力をそのまま貼っても読めます。</p>
+  </div>
+  <p class="message verdict" id="fh-verdict" role="status" hidden></p>
+
+  <section id="fh-progress-box" hidden>
+    <div class="field">
+      <label for="fh-progress" id="fh-progress-label">計算しています</label>
+      <progress id="fh-progress" max="100" value="0"></progress>
+    </div>
+    <div class="actions">
+      <button type="button" id="fh-cancel">計算をやめる</button>
+    </div>
+  </section>
+
+  <section id="fh-files-result" hidden>
+    <h2>ハッシュ値</h2>
+    <div class="wrap">
+      <table class="sheet-table hashes" id="fh-table"></table>
+    </div>
+    <p class="field-note" id="fh-same"></p>
+    <div class="actions">
+      <button type="button" class="primary" id="fh-copy">ハッシュ値をコピー</button>
+      <button type="button" id="fh-clear">一覧を空にする</button>
+    </div>
+    <p class="field-note">コピーはタブ区切り（ファイル名、大きさ、方式ごとの値）です。表計算ソフトにそのまま貼れます。</p>
+    <p class="field-note" id="fh-done" role="status"></p>
+  </section>
+</section>
+
+<section id="fh-compare-panel" hidden>
+  <div class="sides">
+    <div>
+      <FileDrop id="fh-a" note="1 つ目のファイル" />
+      <p class="field-note" id="fh-a-name"></p>
+    </div>
+    <div>
+      <FileDrop id="fh-b" note="2 つ目のファイル" />
+      <p class="field-note" id="fh-b-name"></p>
+    </div>
+  </div>
+  <p class="message" id="fh-compare-error" role="alert" hidden></p>
+  <section id="fh-compare-result" hidden>
+    <h2>比べた結果</h2>
+    <p class="verdict-line" id="fh-compare-verdict" role="status"></p>
+    <dl class="facts" id="fh-compare-facts"></dl>
+    <p class="field-note">選んだ方式のハッシュ値と大きさで比べます。方式を何も選んでいないときは SHA-256 で比べます。</p>
+  </section>
+</section>
+
+<section id="fh-text-panel" hidden>
+  <div class="field">
+    <label for="fh-text">文字</label>
+    <textarea id="fh-text" spellcheck="false" placeholder="ここに入れた文字のハッシュ値を出します"></textarea>
+    <p class="field-note">文字は UTF-8 のバイト列にしてから計算します。改行は LF です（欄に貼るとブラウザが LF にそろえます）。最後の改行も文字に含みます。</p>
+  </div>
+  <section id="fh-text-result" hidden>
+    <h2>文字のハッシュ値</h2>
+    <dl class="facts mono-values" id="fh-text-facts"></dl>
+    <div class="actions">
+      <button type="button" class="primary" id="fh-text-copy">ハッシュ値をコピー</button>
+    </div>
+    <p class="field-note" id="fh-text-done" role="status"></p>
+  </section>
+</section>
+
+<style>
+  .mode {
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: 1.5rem;
+  }
+
+  .mode legend {
+    flex-basis: 100%;
+  }
+
+  .mode label {
+    padding: 0.375rem 1rem;
+    border: 1px solid var(--blueprint);
+    color: var(--blueprint);
+    cursor: pointer;
+  }
+
+  .mode label + label {
+    border-left: 0;
+  }
+
+  .mode label:has(input:checked) {
+    background: var(--blueprint);
+    color: var(--paper);
+    font-weight: 700;
+  }
+
+  .mode label:has(input:focus-visible) {
+    outline: 3px solid var(--blueprint);
+    outline-offset: 2px;
+  }
+
+  .mode input {
+    position: absolute;
+    opacity: 0;
+  }
+
+  @media (max-width: 40rem) {
+    .mode label {
+      flex: 1 1 100%;
+      border-left: 1px solid var(--blueprint);
+    }
+
+    .mode label + label {
+      border-top: 0;
+      border-left: 1px solid var(--blueprint);
+    }
+  }
+
+  .expected {
+    width: 100%;
+  }
+
+  progress {
+    display: block;
+    width: 100%;
+    height: 1.25rem;
+    accent-color: var(--blueprint);
+  }
+
+  .wrap {
+    overflow-x: auto;
+  }
+
+  .hashes :global(td) {
+    overflow-wrap: anywhere;
+  }
+
+  .hashes :global(td.hex) {
+    font-family: 'BIZ UDGothic', 'MS Gothic', Menlo, monospace;
+    font-size: 0.8125rem;
+    word-break: break-all;
+    min-width: 12rem;
+  }
+
+  .hashes :global(td.hit),
+  .mono-values :global(dd.hit) {
+    outline: 2px solid var(--safe);
+    outline-offset: -2px;
+  }
+
+  .verdict,
+  .verdict-line {
+    font-weight: 700;
+  }
+
+  .verdict.ok {
+    background: var(--paper);
+    border-color: var(--safe);
+    color: var(--safe);
+  }
+
+  .verdict-line {
+    margin: 0 0 0.75rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--rule);
+  }
+
+  .verdict-line.ok {
+    border-color: var(--safe);
+    color: var(--safe);
+  }
+
+  .verdict-line.ng {
+    background: var(--warn-bg);
+    border-color: var(--warn);
+  }
+
+  .sides {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 0 1.5rem;
+  }
+
+  #fh-compare-facts :global(dd.pair) {
+    white-space: pre-line;
+    word-break: break-all;
+    font-size: 0.8125rem;
+  }
+
+  .mono-values :global(dd) {
+    font-family: 'BIZ UDGothic', 'MS Gothic', Menlo, monospace;
+    font-size: 0.8125rem;
+    word-break: break-all;
+  }
+</style>
+
+<script>
+  import {
+    ALGORITHMS,
+    WEB_CRYPTO_LIMIT,
+    checkExpected,
+    hashText,
+    isAlgorithmId,
+    planHash,
+    startHash,
+    type AlgorithmId,
+    type ComputedHash,
+    type HashValues,
+  } from '../../lib/file-hash/hash';
+  import { copyText, el, formatSize } from '../../lib/ui';
+
+  // 1 回に読む大きさ。小さいと読み込みの回数が増え、大きいと進み具合の更新がまばらになる。
+  const CHUNK = 8 * 1024 * 1024;
+  const DELAY_MS = 200;
+
+  interface FileEntry {
+    file: File;
+    values: HashValues;
+    unavailable: AlgorithmId[];
+    state: 'waiting' | 'running' | 'done' | 'failed' | 'cancelled';
+  }
+
+  const modeRadios = Array.from(document.querySelectorAll<HTMLInputElement>('input[name="fh-mode"]'));
+  const algoChecks = Array.from(document.querySelectorAll<HTMLInputElement>('#fh-algos input[type="checkbox"]'));
+  const expectedInput = el<HTMLInputElement>('fh-expected');
+  const progress = el<HTMLProgressElement>('fh-progress');
+  const progressLabel = el('fh-progress-label');
+  const progressBox = el<HTMLElement>('fh-progress-box');
+  const textArea = el<HTMLTextAreaElement>('fh-text');
+
+  let entries: FileEntry[] = [];
+  let running = false;
+  let cancelRequested = false;
+  let textValues: HashValues = {};
+  let textPending: ReturnType<typeof setTimeout> | undefined;
+
+  function node<K extends keyof HTMLElementTagNameMap>(tag: K, content = '', className = ''): HTMLElementTagNameMap[K] {
+    const n = document.createElement(tag);
+    n.textContent = content;
+    if (className) n.className = className;
+    return n;
+  }
+
+  function selected(): AlgorithmId[] {
+    return algoChecks.filter((c) => c.checked && isAlgorithmId(c.value)).map((c) => c.value as AlgorithmId);
+  }
+
+  function mode(): string {
+    return modeRadios.find((r) => r.checked)?.value ?? 'files';
+  }
+
+  // ---- 読みながら計算する ----
+
+  /** 1 つのファイルを少しずつ読んで計算する。onProgress は読んだバイト数。 */
+  async function hashFile(file: File, algorithms: AlgorithmId[], onProgress: (done: number) => void): Promise<{ values: HashValues; unavailable: AlgorithmId[] } | null> {
+    const plan = planHash(file.size, algorithms);
+    const run = startHash(file.size, plan);
+    for (let offset = 0; offset < file.size; offset += CHUNK) {
+      if (cancelRequested) return null;
+      const chunk = new Uint8Array(await file.slice(offset, offset + CHUNK).arrayBuffer());
+      run.update(chunk);
+      onProgress(offset + chunk.length);
+    }
+    return { values: await run.finish(), unavailable: plan.unavailable };
+  }
+
+  // ---- ファイルの一覧 ----
+
+  async function runQueue(): Promise<void> {
+    if (running) return;
+    running = true;
+    cancelRequested = false;
+    progressBox.hidden = false;
+    try {
+      for (;;) {
+        const entry = entries.find((e) => e.state === 'waiting');
+        if (!entry) break;
+        entry.state = 'running';
+        const algorithms = selected();
+        const started = performance.now();
+        const name = entry.file.name;
+        try {
+          const result = await hashFile(entry.file, algorithms, (done) => {
+            const percent = entry.file.size === 0 ? 100 : Math.floor((done / entry.file.size) * 100);
+            progress.value = percent;
+            progressLabel.textContent = `${name} を計算しています（${formatSize(done)} / ${formatSize(entry.file.size)}、${percent}%）`;
+          });
+          if (!result) {
+            entry.state = 'cancelled';
+            for (const e of entries) if (e.state === 'waiting') e.state = 'cancelled';
+            break;
+          }
+          entry.values = result.values;
+          entry.unavailable = result.unavailable;
+          entry.state = 'done';
+          const seconds = (performance.now() - started) / 1000;
+          el('fh-done').textContent = `${name}（${formatSize(entry.file.size)}）を ${seconds.toFixed(1)} 秒で計算しました。`;
+        } catch (error) {
+          console.error(error);
+          entry.state = 'failed';
+        }
+        renderFiles();
+      }
+    } finally {
+      running = false;
+      progressBox.hidden = true;
+      renderFiles();
+    }
+  }
+
+  function addFiles(files: FileList | readonly File[] | null | undefined): void {
+    if (!files || files.length === 0) return;
+    for (const file of Array.from(files)) entries.push({ file, values: {}, unavailable: [], state: 'waiting' });
+    el('fh-error').hidden = true;
+    renderFiles();
+    void runQueue();
+  }
+
+  function computed(): ComputedHash[] {
+    return entries.flatMap((e) =>
+      Object.entries(e.values).map(([algorithm, hex]) => ({ source: e.file.name, algorithm: algorithm as AlgorithmId, hex: hex as string })),
+    );
+  }
+
+  function renderVerdict(): ComputedHash[] {
+    const box = el('fh-verdict');
+    const result = checkExpected(expectedInput.value, computed());
+    box.classList.remove('ok');
+    if (result.kind === 'empty') {
+      box.hidden = true;
+      return [];
+    }
+    box.hidden = false;
+    if (result.kind === 'unreadable') {
+      box.textContent = '期待する値からハッシュ値を読み取れませんでした。16 進数の値（8・32・40・64・128 桁）を貼ってください。';
+      return [];
+    }
+    if (result.kind === 'match') {
+      box.classList.add('ok');
+      box.textContent = `合います。${result.matches.map((m) => `${m.source} の ${ALGORITHMS[m.algorithm].label}`).join('、')} と一致しました。`;
+      return result.matches;
+    }
+    const kinds = result.sameLength.map((id) => ALGORITHMS[id].label).join('・');
+    const notComputed = result.sameLength.filter((id) => !selected().includes(id));
+    box.textContent =
+      entries.length === 0
+        ? 'ファイルを選ぶと、期待する値と照らし合わせます。'
+        : `合いません。期待する値（${result.expected.length} 桁、${kinds} の長さ）は、どのファイルの値とも一致しませんでした。` +
+          (notComputed.length > 0 ? ` ${notComputed.map((id) => ALGORITHMS[id].label).join('・')} を選んでいないので、方式で選んでから確かめてください。` : ' ファイルが壊れているか、違うファイルの可能性があります。');
+    return [];
+  }
+
+  function renderFiles(): void {
+    const hits = renderVerdict();
+    el('fh-files-result').hidden = entries.length === 0;
+    const algorithms = selected();
+    const head = node('thead');
+    const headRow = node('tr');
+    headRow.append(node('th', 'ファイル'), node('th', '大きさ'), ...algorithms.map((a) => node('th', ALGORITHMS[a].label)));
+    head.append(headRow);
+    const body = node('tbody');
+    for (const entry of entries) {
+      const row = node('tr');
+      row.append(node('td', entry.file.name), node('td', formatSize(entry.file.size)));
+      for (const a of algorithms) {
+        const value = entry.values[a];
+        const hit = hits.some((h) => h.source === entry.file.name && h.algorithm === a);
+        let content = value ?? '';
+        if (!value) {
+          if (entry.unavailable.includes(a)) content = `${formatSize(WEB_CRYPTO_LIMIT)} を超えるファイルは計算できません`;
+          else if (entry.state === 'waiting' || entry.state === 'running') content = '計算しています';
+          else if (entry.state === 'failed') content = '読めませんでした。もう一度選んでください。';
+          else if (entry.state === 'cancelled') content = 'やめました';
+          else content = '方式を選び直したため、もう一度ファイルを選んでください';
+        }
+        const td = node('td', hit ? `一致 ${content}` : content, value ? 'hex' : '');
+        if (hit) td.classList.add('hit');
+        row.append(td);
+      }
+      body.append(row);
+    }
+    el('fh-table').replaceChildren(head, body);
+
+    // 2 つ以上のファイルがあれば、同じ内容のものを知らせる（SHA-256 か、選んだ最初の方式で比べる）。
+    const done = entries.filter((e) => e.state === 'done');
+    const key = algorithms.find((a) => done.every((e) => e.values[a]));
+    const same = el('fh-same');
+    if (done.length < 2 || !key) {
+      same.textContent = '';
+      return;
+    }
+    const groups = new Map<string, string[]>();
+    for (const e of done) groups.set(`${e.file.size}:${e.values[key]}`, [...(groups.get(`${e.file.size}:${e.values[key]}`) ?? []), e.file.name]);
+    const dup = [...groups.values()].filter((names) => names.length > 1);
+    same.textContent =
+      dup.length === 0
+        ? `${ALGORITHMS[key].label} で比べると、同じ内容のファイルはありません。`
+        : `${ALGORITHMS[key].label} で比べると、同じ内容のファイルがあります: ${dup.map((names) => names.join(' と ')).join('、')}`;
+  }
+
+  function filesTsv(): string {
+    const algorithms = selected();
+    const rows = [['ファイル', '大きさ（バイト）', ...algorithms.map((a) => ALGORITHMS[a].label)]];
+    for (const e of entries) rows.push([e.file.name, String(e.file.size), ...algorithms.map((a) => e.values[a] ?? '')]);
+    return rows.map((r) => r.join('\t')).join('\r\n') + '\r\n';
+  }
+
+  // ---- 2 つを比べる ----
+
+  const pair: { a: File | null; b: File | null } = { a: null, b: null };
+
+  async function compare(): Promise<void> {
+    if (!pair.a || !pair.b) return;
+    const algorithms = selected().length > 0 ? selected().filter((a) => a !== 'sha512' || Math.max(pair.a!.size, pair.b!.size) <= WEB_CRYPTO_LIMIT) : ['sha256' as const];
+    const box = el('fh-compare-result');
+    const verdict = el('fh-compare-verdict');
+    box.hidden = false;
+    verdict.className = 'verdict-line';
+    verdict.textContent = '計算しています…';
+    cancelRequested = false;
+    try {
+      const [a, b] = [await hashFile(pair.a, algorithms, () => {}), await hashFile(pair.b, algorithms, () => {})];
+      if (!a || !b) return;
+      const sameSize = pair.a.size === pair.b.size;
+      const differs = algorithms.filter((id) => a.values[id] !== b.values[id]);
+      const same = sameSize && differs.length === 0;
+      verdict.classList.add(same ? 'ok' : 'ng');
+      verdict.textContent = same ? '同じ内容です。' : `違う内容です。${!sameSize ? '大きさが違います。' : `${differs.map((id) => ALGORITHMS[id].label).join('・')} が違います。`}`;
+      el('fh-compare-facts').replaceChildren(
+        node('dt', '大きさ'),
+        node('dd', `${pair.a.size.toLocaleString()} バイト / ${pair.b.size.toLocaleString()} バイト`),
+        ...algorithms.flatMap((id) => [node('dt', ALGORITHMS[id].label), node('dd', `${a.values[id]}\n${b.values[id]}`, 'mono pair')]),
+      );
+    } catch (error) {
+      console.error(error);
+      verdict.textContent = 'ファイルを読めませんでした。もう一度選んでください。';
+    }
+  }
+
+  function wirePair(id: 'fh-a' | 'fh-b', side: 'a' | 'b'): void {
+    const input = el<HTMLInputElement>(`${id}-input`);
+    const drop = el(id);
+    const take = (file: File | undefined): void => {
+      if (!file) return;
+      pair[side] = file;
+      el(`${id}-name`).textContent = `${file.name}（${formatSize(file.size)}）`;
+      void compare();
+    };
+    input.addEventListener('change', () => take(input.files?.[0]));
+    drop.addEventListener('dragover', (event) => {
+      event.preventDefault();
+      drop.classList.add('is-over');
+    });
+    drop.addEventListener('dragleave', () => drop.classList.remove('is-over'));
+    drop.addEventListener('drop', (event) => {
+      event.preventDefault();
+      drop.classList.remove('is-over');
+      take(event.dataTransfer?.files[0]);
+    });
+  }
+
+  // ---- 文字 ----
+
+  async function renderText(): Promise<void> {
+    clearTimeout(textPending);
+    textPending = undefined;
+    const box = el('fh-text-result');
+    const algorithms = selected();
+    if (textArea.value === '' || algorithms.length === 0) {
+      box.hidden = true;
+      return;
+    }
+    textValues = await hashText(textArea.value, algorithms);
+    const bytes = new TextEncoder().encode(textArea.value).length;
+    el('fh-text-facts').replaceChildren(
+      node('dt', '長さ'),
+      node('dd', `${bytes.toLocaleString()} バイト（UTF-8）`),
+      ...algorithms.flatMap((id) => [node('dt', ALGORITHMS[id].label), node('dd', textValues[id] ?? '')]),
+    );
+    el('fh-text-done').textContent = '';
+    box.hidden = false;
+  }
+
+  // ---- 全体 ----
+
+  async function copy(text: string, statusId: string, message: string): Promise<void> {
+    const status = el(statusId);
+    try {
+      await copyText(text);
+      status.textContent = message;
+    } catch (error) {
+      console.error(error);
+      status.textContent = 'コピーできませんでした。ブラウザでクリップボードへの書き込みを許可してから、もう一度押してください。';
+    }
+  }
+
+  function renderMode(): void {
+    const m = mode();
+    el('fh-files-panel').hidden = m !== 'files';
+    el('fh-compare-panel').hidden = m !== 'compare';
+    el('fh-text-panel').hidden = m !== 'text';
+    el('fh-limit-note').textContent =
+      m === 'text'
+        ? ''
+        : `SHA-512 は ${formatSize(WEB_CRYPTO_LIMIT)} までのファイルを計算します（ブラウザの Web Crypto は、ファイル全体を一度に渡す必要があるため）。ほかの方式は大きさの上限がありません。`;
+    if (m === 'text') void renderText();
+  }
+
+  const preset = el('fh-preset').dataset;
+  const presetMode = modeRadios.find((r) => r.value === preset.mode);
+  if (presetMode) presetMode.checked = true;
+  if (isAlgorithmId(preset.algorithm)) for (const c of algoChecks) c.checked = c.value === preset.algorithm;
+
+  // 共通の FileDrop は 1 つのファイルを受ける形なので、ここでは複数を受けるように付け直す。
+  const dropInput = el<HTMLInputElement>('fh-drop-input');
+  const drop = el('fh-drop');
+  dropInput.multiple = true;
+  dropInput.addEventListener('change', () => {
+    addFiles(dropInput.files);
+    dropInput.value = '';
+  });
+  drop.addEventListener('dragover', (event) => {
+    event.preventDefault();
+    drop.classList.add('is-over');
+  });
+  drop.addEventListener('dragleave', () => drop.classList.remove('is-over'));
+  drop.addEventListener('drop', (event) => {
+    event.preventDefault();
+    drop.classList.remove('is-over');
+    addFiles(event.dataTransfer?.files);
+  });
+  wirePair('fh-a', 'a');
+  wirePair('fh-b', 'b');
+
+  for (const radio of modeRadios) radio.addEventListener('change', renderMode);
+  for (const check of algoChecks)
+    check.addEventListener('change', () => {
+      if (mode() === 'text') void renderText();
+      else if (mode() === 'compare') void compare();
+      else {
+        // 足した方式は、計算の済んだファイルにも計算し直す。
+        for (const e of entries) if (e.state === 'done' && selected().some((a) => !e.values[a] && !e.unavailable.includes(a))) e.state = 'waiting';
+        renderFiles();
+        void runQueue();
+      }
+    });
+  expectedInput.addEventListener('input', renderFiles);
+  el('fh-cancel').addEventListener('click', () => {
+    cancelRequested = true;
+  });
+  el('fh-clear').addEventListener('click', () => {
+    if (running) cancelRequested = true;
+    entries = [];
+    renderFiles();
+    el('fh-done').textContent = '';
+  });
+  el('fh-copy').addEventListener('click', () => void copy(filesTsv(), 'fh-done', 'ハッシュ値をコピーしました。'));
+  el('fh-text-copy').addEventListener('click', () => {
+    const lines = selected().map((id) => `${ALGORITHMS[id].label}\t${textValues[id] ?? ''}`);
+    void copy(lines.join('\r\n') + '\r\n', 'fh-text-done', 'ハッシュ値をコピーしました。');
+  });
+  textArea.addEventListener('input', () => {
+    clearTimeout(textPending);
+    textPending = setTimeout(() => void renderText(), DELAY_MS);
+  });
+  renderMode();
+</script>

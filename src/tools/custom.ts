@@ -157,4 +157,146 @@ export const CUSTOM_TOOLS: readonly ToolMeta[] = [
       },
     ],
   },
+  {
+    slug: 'zengin',
+    name: '全銀フォーマットの表示',
+    summary: '全銀協規定フォーマット（120 バイト）の振込・口座振替のファイルを、項目名の付いた表にします。トレーラーの件数と金額の合計も照合します。',
+    category: 'file',
+    entries: [
+      {
+        slug: 'sogo',
+        title: '総合振込のファイルを読む（全銀フォーマット）',
+        summary: '総合振込のファイルを、ヘッダー・データ・トレーラー・エンドに分けて表にし、合計件数と合計金額がデータと合うか確かめます。',
+        preset: { sample: 'sogo' },
+      },
+      {
+        slug: 'kyuyo',
+        title: '給与振込・賞与振込のファイルを確かめる',
+        summary: '給与・賞与振込のファイルを、社員番号や振込金額の付いた表にします。使えない文字や合計の違いを知らせます。',
+        preset: { sample: 'kyuyo' },
+      },
+      {
+        slug: 'furikae',
+        title: '口座振替の結果ファイルを読む（振替結果コード）',
+        summary: '口座振替の依頼と結果のファイルを表にし、振替結果コードの意味（資金不足など）と、振替済・振替不能の合計を確かめます。',
+        preset: { sample: 'furikae' },
+      },
+      {
+        slug: 'problems',
+        title: '全銀ファイルの合わない所だけを見る',
+        summary: 'レコードの長さ、データ区分の並び、合計、使えない文字のうち、合わない所のあるレコードだけを出します。',
+        preset: { only: 'problems' },
+      },
+    ],
+  },
+  {
+    slug: 'csv-viewer',
+    name: 'CSV の表示と列の抽出',
+    summary: 'CSV・TSV を表で見て、列を選んで取り出し、絞り込みと並べ替えをして保存します。先頭の 0 や長い数字は文字のまま残します。',
+    category: 'file',
+    entries: [
+      {
+        slug: 'tsv',
+        title: 'TSV（タブ区切り）のファイルを表で見る',
+        summary: 'タブ区切りのファイルを表にして、列を選んで取り出したり、文字で絞り込んだりします。',
+        preset: { delimiter: 'tab' },
+      },
+      {
+        slug: 'csv-to-tsv',
+        title: 'CSV を TSV に変換する（区切り文字を変える）',
+        summary: 'カンマ区切りの CSV を読み、タブ区切りで保存・コピーします。値の中のカンマや改行もくずれません。',
+        preset: { outDelimiter: 'tab' },
+      },
+      {
+        slug: 'ragged',
+        title: 'CSV の列の数がそろわない行を探す',
+        summary: '見出しと列の数が違う行だけを、行の番号と一緒に出します。引用符の閉じ忘れも知らせます。',
+        preset: { onlyRagged: true },
+      },
+    ],
+  },
+  {
+    slug: 'file-hash',
+    name: 'ファイルのハッシュ値の確認',
+    summary: 'ファイルの SHA-256・SHA-1・SHA-512・MD5・CRC32 を出し、配布元に書かれた値と合うかを確かめます。ファイルは端末の外に出しません。',
+    category: 'file',
+    entries: [
+      {
+        slug: 'md5',
+        title: 'ファイルの MD5 を出す（チェックサムの確認）',
+        summary: 'ファイルの MD5 を出します。期待する値を貼ると、合うかどうかを示します。',
+        preset: { algorithm: 'md5' },
+      },
+      {
+        slug: 'compare',
+        title: '2 つのファイルが同じか確かめる',
+        summary: '2 つのファイルのハッシュ値と大きさを比べ、中身が同じかどうかを示します。',
+        preset: { mode: 'compare' },
+      },
+      {
+        slug: 'text',
+        title: '文字列のハッシュ値（SHA-256）を出す',
+        summary: '入れた文字を UTF-8 にして、SHA-256 などのハッシュ値を出します。',
+        preset: { mode: 'text' },
+      },
+    ],
+  },
+  {
+    slug: 'regex-test',
+    name: '正規表現の確認',
+    summary: '正規表現に一致する所に番号付きの印を付け、一致の位置とグループを表にします。置き換えの結果も試せます。終わらないパターンは 3 秒で止めます。',
+    category: 'dev',
+    entries: [
+      {
+        slug: 'zip',
+        title: '郵便番号の正規表現を試す',
+        summary: '郵便番号（ハイフンあり・なし）の正規表現を、通る例と通らない例で試します。',
+        preset: { sample: 'zip' },
+      },
+      {
+        slug: 'phone',
+        title: '電話番号の正規表現を試す',
+        summary: 'ハイフン区切りの固定電話・携帯電話の番号の正規表現を、通る例と通らない例で試します。',
+        preset: { sample: 'phone' },
+      },
+      {
+        slug: 'katakana',
+        title: '全角カタカナだけを許す正規表現を試す',
+        summary: '全角カタカナと長音だけを許す入力チェックの正規表現を試します。半角カナやひらがなが通らないことも確かめられます。',
+        preset: { sample: 'katakana' },
+      },
+      {
+        slug: 'replace',
+        title: '正規表現で置き換えを試す（$1 やグループの参照）',
+        summary: 'パターンと置き換える文字を入れて、置き換えた結果をその場で確かめます。',
+        preset: { replace: true },
+      },
+    ],
+  },
+  {
+    slug: 'log-filter',
+    name: 'ログの絞り込み',
+    summary: '言葉・正規表現・レベル・時刻の範囲に合う行を、前後の行やスタックトレースと一緒に取り出します。数十 MB のログも端末の中で絞り込めます。',
+    category: 'ai',
+    entries: [
+      {
+        slug: 'error-context',
+        title: 'エラーの行と前後だけ取り出す',
+        summary: 'ERROR と FATAL の件を、前後 5 行とスタックトレースを付けて取り出します。塊の間には区切りを入れます。',
+        preset: { levels: 'ERROR,FATAL', context: 5 },
+      },
+      {
+        slug: 'time-range',
+        title: '時刻の範囲でログを取り出す（障害の時間帯だけ）',
+        summary: '開始と終了の時刻を入れて、その間のログだけを取り出します。行の頭の時刻の形は自動で判定します。',
+        preset: { focus: 'time' },
+      },
+      {
+        slug: 'exception',
+        title: 'Java の例外（スタックトレース）だけを取り出す',
+        summary: 'Exception を含む件を、スタックトレースの最後の行まで切らずに取り出します。',
+        preset: { include: 'Exception' },
+      },
+    ],
+  },
 ];
