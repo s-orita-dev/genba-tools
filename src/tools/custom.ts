@@ -273,4 +273,30 @@ export const CUSTOM_TOOLS: readonly ToolMeta[] = [
       },
     ],
   },
+  {
+    slug: 'log-filter',
+    name: 'ログの絞り込み',
+    summary: '言葉・正規表現・レベル・時刻の範囲に合う行を、前後の行やスタックトレースと一緒に取り出します。数十 MB のログも端末の中で絞り込めます。',
+    category: 'ai',
+    entries: [
+      {
+        slug: 'error-context',
+        title: 'エラーの行と前後だけ取り出す',
+        summary: 'ERROR と FATAL の件を、前後 5 行とスタックトレースを付けて取り出します。塊の間には区切りを入れます。',
+        preset: { levels: 'ERROR,FATAL', context: 5 },
+      },
+      {
+        slug: 'time-range',
+        title: '時刻の範囲でログを取り出す（障害の時間帯だけ）',
+        summary: '開始と終了の時刻を入れて、その間のログだけを取り出します。行の頭の時刻の形は自動で判定します。',
+        preset: { focus: 'time' },
+      },
+      {
+        slug: 'exception',
+        title: 'Java の例外（スタックトレース）だけを取り出す',
+        summary: 'Exception を含む件を、スタックトレースの最後の行まで切らずに取り出します。',
+        preset: { include: 'Exception' },
+      },
+    ],
+  },
 ];

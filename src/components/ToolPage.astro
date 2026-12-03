@@ -7,6 +7,7 @@ import EncodingTool from '../tools/custom/EncodingTool.astro';
 import ExcelToMarkdownTool from '../tools/custom/ExcelToMarkdownTool.astro';
 import FileHashTool from '../tools/custom/FileHashTool.astro';
 import FixedLengthTool from '../tools/custom/FixedLengthTool.astro';
+import LogFilterTool from '../tools/custom/LogFilterTool.astro';
 import MaskingTool from '../tools/custom/MaskingTool.astro';
 import RegexTestTool from '../tools/custom/RegexTestTool.astro';
 import TextDiffTool from '../tools/custom/TextDiffTool.astro';
@@ -32,6 +33,7 @@ const CUSTOM_COMPONENTS = {
   'csv-viewer': CsvViewerTool,
   'file-hash': FileHashTool,
   'regex-test': RegexTestTool,
+  'log-filter': LogFilterTool,
 } as const;
 
 const { slug, entrySlug } = Astro.props;

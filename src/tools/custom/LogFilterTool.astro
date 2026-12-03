@@ -1,0 +1,346 @@
+---
+import FileDrop from '../../components/FileDrop.astro';
+import { LEVELS, TIME_FORMATS } from '../../lib/log-filter/log';
+import type { OptionValues } from '../types';
+
+interface Props {
+  /**
+   * 入口ページの設定。levels（「ERROR,FATAL」のようにカンマ区切り）、context（前後の行数）、
+   * include（含む言葉）、focus（time なら時刻の範囲の欄から始める）。
+   */
+  preset: OptionValues;
+}
+
+const { preset } = Astro.props;
+---
+
+<div id="lf-preset" data-levels={preset.levels} data-context={preset.context} data-include={preset.include} data-focus={preset.focus} hidden></div>
+
+<FileDrop id="lf-drop" note="ログのファイル。Shift_JIS・UTF-8 を判定して読みます。100 MB まで。" />
+<p class="message" id="lf-error" role="alert" hidden></p>
+<div class="field">
+  <label for="lf-text">ログ</label>
+  <textarea id="lf-text" spellcheck="false" wrap="off" placeholder="ここに貼り付けることもできます"></textarea>
+  <p class="field-note" id="lf-name"></p>
+</div>
+
+<h2>取り出す条件</h2>
+<div class="row">
+  <div class="field grow">
+    <label for="lf-include">含む言葉（1 行に 1 つ、どれかに合えば取り出す）</label>
+    <textarea id="lf-include" class="terms" spellcheck="false" placeholder="例: Exception"></textarea>
+  </div>
+  <div class="field grow">
+    <label for="lf-exclude">除く言葉（1 行に 1 つ、どれかに合えば除く）</label>
+    <textarea id="lf-exclude" class="terms" spellcheck="false" placeholder="例: /health"></textarea>
+  </div>
+</div>
+<div class="row">
+  <div class="field">
+    <label for="lf-mode">言葉の探し方</label>
+    <select id="lf-mode">
+      <option value="word">そのままの文字</option>
+      <option value="regex">正規表現（JavaScript）</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="lf-context">前後に足す行の数</label>
+    <input type="number" id="lf-context" min="0" max="100" value="0" />
+  </div>
+</div>
+<div class="field checks">
+  <label><input type="checkbox" id="lf-ignore-case" checked /> 英字の大文字と小文字を区別しない</label>
+</div>
+
+<fieldset class="field checks" id="lf-levels">
+  <legend>レベル（選ばなければ、すべてのレベル）</legend>
+  {
+    LEVELS.map((level) => (
+      <label>
+        <input type="checkbox" value={level} /> {level}
+        <span class="count" data-level={level} />
+      </label>
+    ))
+  }
+  <p class="field-note">WARNING は WARN、SEVERE と ERR は ERROR、CRITICAL は FATAL として数えます。件の最初の行で、最初に出てくる語を見ます。</p>
+</fieldset>
+
+<div class="row">
+  <div class="field">
+    <label for="lf-format">行の頭の時刻の形</label>
+    <select id="lf-format">
+      <option value="auto">自動で判定</option>
+      {TIME_FORMATS.map((f) => <option value={f.id}>{`${f.label}（例: ${f.example}）`}</option>)}
+      <option value="none">時刻を見ない（1 行を 1 件とする）</option>
+    </select>
+  </div>
+</div>
+<div class="row">
+  <div class="field">
+    <label for="lf-from">開始の時刻</label>
+    <input type="text" id="lf-from" class="mono time" placeholder="2024-04-01 12:00:00" />
+  </div>
+  <div class="field">
+    <label for="lf-to">終了の時刻（この時刻を含む）</label>
+    <input type="text" id="lf-to" class="mono time" placeholder="2024-04-01 12:30" />
+  </div>
+</div>
+<p class="field-note">
+  時刻で始まる行から、次の時刻で始まる行の前までを 1 件とします。時刻の無い行（スタックトレースなど）は前の行の続きとして扱うので、例外の途中で切れません。時差（+09:00 など）は見ずに、書かれた時刻のまま比べます。
+</p>
+
+<p class="message" id="lf-filter-error" role="alert" hidden></p>
+
+<section id="lf-result" hidden>
+  <h2>取り出した結果</h2>
+  <dl class="facts" id="lf-facts"></dl>
+  <div class="field checks">
+    <label><input type="checkbox" id="lf-numbers" checked /> 行の番号を付ける（合った行は「番号:」、前後に足した行は「番号-」）</label>
+  </div>
+  <pre class="preview" id="lf-preview" tabindex="0" aria-label="取り出した行"></pre>
+  <p class="field-note" id="lf-truncated" hidden></p>
+  <div class="actions">
+    <button type="button" class="primary" id="lf-copy">取り出した行をコピー</button>
+    <button type="button" id="lf-save">取り出した行を保存</button>
+  </div>
+  <p class="field-note">離れた塊の間には「--」の行を入れます（grep の -C と同じ形）。保存は UTF-8 です。</p>
+  <p class="field-note" id="lf-done" role="status"></p>
+</section>
+
+<style>
+  .grow {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+
+  .terms {
+    min-height: 4.5rem;
+  }
+
+  .row .field {
+    max-width: 100%;
+  }
+
+  .row select {
+    max-width: 100%;
+  }
+
+  .time {
+    width: 14rem;
+    max-width: 100%;
+  }
+
+  #lf-context {
+    width: 6rem;
+  }
+
+  #lf-levels label {
+    margin-right: 1rem;
+  }
+
+  .count {
+    color: var(--ink-soft);
+    font-size: 0.8125rem;
+  }
+
+  #lf-preview {
+    max-height: 32rem;
+  }
+</style>
+
+<script>
+  import { decodeFast, detectEncodingFast } from '../../lib/csv-viewer/decode';
+  import { ENCODINGS } from '../../lib/encoding/encoding';
+  import {
+    filterLog,
+    formatBlocks,
+    LEVELS,
+    splitLines,
+    timeFormat,
+    type FilterOptions,
+    type LevelId,
+    type OutputLine,
+  } from '../../lib/log-filter/log';
+  import { copyText, el, formatSize, saveFile, wireFileDrop } from '../../lib/ui';
+
+  const MAX_BYTES = 100 * 1024 * 1024;
+  // 画面に出す行の上限。コピーと保存は全部。
+  const MAX_SHOWN = 5000;
+  const DELAY_MS = 300;
+
+  const text = el<HTMLTextAreaElement>('lf-text');
+  const includeArea = el<HTMLTextAreaElement>('lf-include');
+  const excludeArea = el<HTMLTextAreaElement>('lf-exclude');
+  const modeSelect = el<HTMLSelectElement>('lf-mode');
+  const contextInput = el<HTMLInputElement>('lf-context');
+  const ignoreCase = el<HTMLInputElement>('lf-ignore-case');
+  const levelChecks = Array.from(document.querySelectorAll<HTMLInputElement>('#lf-levels input'));
+  const formatSelect = el<HTMLSelectElement>('lf-format');
+  const fromInput = el<HTMLInputElement>('lf-from');
+  const toInput = el<HTMLInputElement>('lf-to');
+  const numbers = el<HTMLInputElement>('lf-numbers');
+  const resultBox = el<HTMLElement>('lf-result');
+  const filterError = el<HTMLParagraphElement>('lf-filter-error');
+
+  /** ファイルから読んだ行。貼り付けのときは欄から作る。大きなファイルは欄に入れない（入力が重くなるため）。 */
+  let fileLines: string[] | null = null;
+  let pastedLines: string[] = [];
+  let blocks: OutputLine[][] = [];
+  let pending: ReturnType<typeof setTimeout> | undefined;
+
+  function node<K extends keyof HTMLElementTagNameMap>(tag: K, content = '', className = ''): HTMLElementTagNameMap[K] {
+    const n = document.createElement(tag);
+    n.textContent = content;
+    if (className) n.className = className;
+    return n;
+  }
+
+  const terms = (area: HTMLTextAreaElement): string[] => area.value.split(/\r?\n/).filter((t) => t !== '');
+
+  function options(): FilterOptions {
+    const context = Math.min(100, Math.max(0, Math.floor(Number(contextInput.value) || 0)));
+    return {
+      include: terms(includeArea),
+      exclude: terms(excludeArea),
+      mode: modeSelect.value === 'regex' ? 'regex' : 'word',
+      ignoreCase: ignoreCase.checked,
+      context,
+      levels: levelChecks.filter((c) => c.checked).map((c) => c.value as LevelId),
+      from: fromInput.value,
+      to: toInput.value,
+      format: formatSelect.value as FilterOptions['format'],
+    };
+  }
+
+  function render(): void {
+    clearTimeout(pending);
+    pending = undefined;
+    const lines = fileLines ?? pastedLines;
+    if (lines.length === 0) {
+      resultBox.hidden = true;
+      filterError.hidden = true;
+      blocks = [];
+      return;
+    }
+    const started = performance.now();
+    const result = filterLog(lines, options());
+    const filterMs = Math.round(performance.now() - started);
+    if (!result.ok) {
+      filterError.textContent = result.message;
+      filterError.hidden = false;
+      resultBox.hidden = true;
+      blocks = [];
+      return;
+    }
+    filterError.hidden = true;
+    blocks = result.blocks;
+    for (const level of LEVELS) {
+      const span = document.querySelector<HTMLElement>(`.count[data-level="${level}"]`);
+      if (span) span.textContent = `（${result.levelCounts[level].toLocaleString()}）`;
+    }
+
+    const outLines = blocks.reduce((sum, b) => sum + b.length, 0);
+    const shownStart = performance.now();
+    const shown: OutputLine[][] = [];
+    let budget = MAX_SHOWN;
+    for (const block of blocks) {
+      if (budget <= 0) break;
+      shown.push(block.slice(0, budget));
+      budget -= block.length;
+    }
+    el('lf-preview').textContent = formatBlocks(shown, numbers.checked);
+    const renderMs = Math.round(performance.now() - shownStart);
+
+    el('lf-facts').replaceChildren(
+      ...(
+        [
+          ['全体', `${result.totalLines.toLocaleString()} 行、${result.totalEntries.toLocaleString()} 件`],
+          [
+            '時刻の形',
+            result.format
+              ? `${timeFormat(result.format).label}（例: ${timeFormat(result.format).example}）${formatSelect.value === 'auto' ? '（自動で判定）' : ''}`
+              : formatSelect.value === 'none'
+                ? '時刻を見ない（1 行を 1 件）'
+                : '行の頭に時刻が見つかりません（1 行を 1 件として扱います）',
+          ],
+          ['合った件', `${result.matchedEntries.toLocaleString()} 件`],
+          ['取り出した行', `${outLines.toLocaleString()} 行（${blocks.length.toLocaleString()} の塊）`],
+          ['処理の時間', `絞り込み ${filterMs.toLocaleString()} ms、表示 ${renderMs.toLocaleString()} ms`],
+        ] as const
+      ).flatMap(([t, d]) => [node('dt', t), node('dd', d)]),
+    );
+    const truncated = el<HTMLParagraphElement>('lf-truncated');
+    truncated.hidden = outLines <= MAX_SHOWN;
+    truncated.textContent = `画面には先頭の ${MAX_SHOWN.toLocaleString()} 行だけを出しています。コピーと保存は ${outLines.toLocaleString()} 行すべてです。`;
+    el('lf-done').textContent = '';
+    resultBox.hidden = false;
+  }
+
+  function schedule(): void {
+    clearTimeout(pending);
+    pending = setTimeout(render, DELAY_MS);
+  }
+
+  function output(): string {
+    if (pending !== undefined) render();
+    return formatBlocks(blocks, numbers.checked);
+  }
+
+  async function copy(): Promise<void> {
+    const status = el('lf-done');
+    try {
+      await copyText(output());
+      status.textContent = '取り出した行をコピーしました。';
+    } catch (error) {
+      console.error(error);
+      status.textContent = 'コピーできませんでした。ブラウザでクリップボードへの書き込みを許可してから、もう一度押してください。';
+    }
+  }
+
+  const preset = el('lf-preset').dataset;
+  if (preset.levels) for (const c of levelChecks) c.checked = preset.levels.split(',').includes(c.value);
+  if (preset.context) contextInput.value = preset.context;
+  if (preset.include) includeArea.value = preset.include.replaceAll(',', '\n');
+
+  wireFileDrop({
+    id: 'lf-drop',
+    maxBytes: MAX_BYTES,
+    onError: (message) => {
+      const box = el('lf-error');
+      box.textContent = message;
+      box.hidden = false;
+    },
+    onFile: async (file) => {
+      const box = el('lf-error');
+      const started = performance.now();
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const encoding = detectEncodingFast(bytes);
+      if (!encoding) {
+        box.textContent = `${file.name} は文字として読めませんでした。テキストのファイルを選んでください。`;
+        box.hidden = false;
+        return;
+      }
+      box.hidden = true;
+      fileLines = splitLines(decodeFast(bytes, encoding));
+      text.value = '';
+      el('lf-name').textContent = `${file.name}（${formatSize(file.size)}、${ENCODINGS[encoding].label}、${fileLines.length.toLocaleString()} 行）を ${Math.round(performance.now() - started).toLocaleString()} ms で読み込みました。欄に貼り付けると、貼り付けた文字に切り替わります。`;
+      render();
+    },
+  });
+
+  text.addEventListener('input', () => {
+    fileLines = null;
+    pastedLines = splitLines(text.value);
+    el('lf-name').textContent = '';
+    schedule();
+  });
+  for (const control of [includeArea, excludeArea, fromInput, toInput, contextInput]) control.addEventListener('input', schedule);
+  for (const control of [modeSelect, ignoreCase, formatSelect, numbers, ...levelChecks]) control.addEventListener('change', render);
+  el('lf-copy').addEventListener('click', () => void copy());
+  el('lf-save').addEventListener('click', () => {
+    // 大きな結果でも速いよう、UTF-8 には TextEncoder を使う。
+    saveFile('filtered.log', new TextEncoder().encode(output()), 'text/plain');
+    el('lf-done').textContent = 'filtered.log として保存しました（UTF-8）。';
+  });
+  if (preset.focus === 'time') fromInput.focus();
+</script>
