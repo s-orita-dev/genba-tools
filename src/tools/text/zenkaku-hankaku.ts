@@ -36,8 +36,13 @@ function asciiTarget(code: number): Target | null {
   return isDigit(code) || isAlpha(code) ? 'alnum' : 'symbol';
 }
 
-function toHankaku(text: string, targets: ReadonlySet<Target>): string {
+// 全角カタカナの範囲（ァ〜ヿ）。この中で半角カタカナに無い字（ヰ、ヱ、ヵ、ヶ、ヮ など）は変換できない。
+const isZenkakuKatakana = (code: number) => code >= 0x30a1 && code <= 0x30ff;
+
+function toHankaku(text: string, targets: ReadonlySet<Target>): { output: string; kept: Set<string> } {
   let out = '';
+  // 半角にできずに残したカタカナ。見落とすと、半角だけのはずの項目に全角が混ざる。
+  const kept = new Set<string>();
   for (const ch of text) {
     const code = ch.codePointAt(0) ?? 0;
     if (ch === '　') {
@@ -46,10 +51,12 @@ function toHankaku(text: string, targets: ReadonlySet<Target>): string {
       const target = asciiTarget(code - OFFSET);
       out += target && targets.has(target) ? String.fromCodePoint(code - OFFSET) : ch;
     } else {
-      out += (targets.has('kana') && toHankakuKana.get(ch)) || ch;
+      const kana = targets.has('kana') ? toHankakuKana.get(ch) : undefined;
+      if (targets.has('kana') && !kana && isZenkakuKatakana(code)) kept.add(ch);
+      out += kana ?? ch;
     }
   }
-  return out;
+  return { output: out, kept };
 }
 
 function toZenkaku(text: string, targets: ReadonlySet<Target>): string {
@@ -89,8 +96,11 @@ function run(input: string, options: OptionValues): TextResult {
   if (targets.size === 0) {
     return { ok: false, message: '変換する文字の種類が選ばれていません。1 つ以上選んでください。' };
   }
-  const output = optString(options, 'direction') === 'to-hankaku' ? toHankaku(input, targets) : toZenkaku(input, targets);
-  return { ok: true, output };
+  if (optString(options, 'direction') !== 'to-hankaku') return { ok: true, output: toZenkaku(input, targets) };
+  const { output, kept } = toHankaku(input, targets);
+  // 知らせの文は kana-convert の「半角カタカナに変換」と同じにする。同じ用途で動きが違わないようにするため。
+  const warnings = kept.size > 0 ? [`半角カタカナの無い文字は、そのまま残しました: ${[...kept].join('、')}`] : [];
+  return { ok: true, output, warnings };
 }
 
 export const tool: TextTool = {

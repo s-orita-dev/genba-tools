@@ -59,4 +59,20 @@ describe('受け付けない入力', () => {
   it('空の入力は空のまま返す', () => {
     expect(convert('')).toBe('');
   });
+
+  it('半角にできないカタカナは残し、どの字を残したかを知らせる', () => {
+    const result = tool.run('ガッコウ ヰ ヵ ヴ ヰ', { direction: 'to-hankaku', alnum: true, symbol: true, space: true, kana: true });
+    expect(result).toEqual({
+      ok: true,
+      output: 'ｶﾞｯｺｳ ヰ ヵ ｳﾞ ヰ',
+      warnings: ['半角カタカナの無い文字は、そのまま残しました: ヰ、ヵ'],
+    });
+  });
+
+  it('カタカナを変換しない設定や、ひらがな・漢字では、残した字を知らせない', () => {
+    const off = tool.run('ヰ', { direction: 'to-hankaku', alnum: true, symbol: false, space: false, kana: false });
+    expect(off).toEqual({ ok: true, output: 'ヰ', warnings: [] });
+    const others = tool.run('ひらがな漢字', { direction: 'to-hankaku', alnum: true, symbol: true, space: true, kana: true });
+    expect(others).toEqual({ ok: true, output: 'ひらがな漢字', warnings: [] });
+  });
 });
