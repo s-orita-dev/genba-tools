@@ -91,7 +91,7 @@ const classTable = (rows: readonly string[][]): TextTable => ({ title: '同値�
 
 // ---- 文字数 ----
 
-// 見本の文字列がこの長さを超えるときは、見本を出さない。結果が大きくなりすぎるため。
+// 文字数の最大がこの長さを超えるときは、見本を出さない。結果が大きくなりすぎるため。
 const MAX_SAMPLE_LENGTH = 10_000;
 
 function lengthRows(minText: string, maxText: string, sampleChar: string): Parsed<{ tables: TextTable[]; note?: string }> {
@@ -101,7 +101,8 @@ function lengthRows(minText: string, maxText: string, sampleChar: string): Parse
   if (min > max) return { ok: false, message: '最小が最大より大きくなっています。入れ替えてください。' };
   if (Array.from(sampleChar).length !== 1) return { ok: false, message: '見本の文字は 1 文字で入れてください。' };
 
-  const withSample = max + 1n <= BigInt(MAX_SAMPLE_LENGTH);
+  // 最大がちょうど上限のときは見本を出す（「最大 + 1」の見本は上限より 1 文字長くなる）。知らせの文と条件をそろえる。
+  const withSample = max <= BigInt(MAX_SAMPLE_LENGTH);
   const boundary: string[][] = [];
   for (const p of boundaryPoints(min, max, 1n)) {
     if (p.value < 0n) continue;

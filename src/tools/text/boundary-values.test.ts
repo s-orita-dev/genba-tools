@@ -102,9 +102,16 @@ describe('文字数', () => {
   });
 
   it('長すぎる見本は省いて知らせる', () => {
-    const { boundary, warnings } = make({ kind: 'length', min: '1', max: '10000' });
+    const { boundary, warnings } = make({ kind: 'length', min: '1', max: '10001' });
     expect(boundary[0]).toEqual(['区分', '文字数', '期待する結果']);
-    expect(warnings[0]).toContain('見本は省きました');
+    expect(warnings[0]).toContain('最大が 10,000 文字を超えるので、入力する値の見本は省きました');
+  });
+
+  it('最大がちょうど 10,000 文字のときは、見本を出す', () => {
+    const { boundary, warnings } = make({ kind: 'length', min: '1', max: '10000' });
+    expect(boundary[0]).toEqual(['区分', '文字数', '期待する結果', '入力する値']);
+    expect(boundary.at(-1)?.[3]).toHaveLength(10001);
+    expect(warnings).toEqual([]);
   });
 
   it('整数でない文字数は受け付けない', () => {
