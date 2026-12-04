@@ -53,7 +53,7 @@ function splitMarkdownRow(line: string): string[] {
 }
 
 /**
- * 表を読む。format を指定しないときは、Markdown の表の形ならそれとして、先頭の行（引用符の外）にタブがあればタブ区切り、
+ * 表を読む。format を指定しないときは、Markdown の表の形ならそれとして、先頭の 20 行でタブのある行がカンマのある行以上ならタブ区切り、
  * それ以外はカンマ区切りとして読む。Excel から貼った表は、値に 1,000 のようなカンマを含むことが多いため、タブを先に見る。
  */
 export function readPastedTable(text: string, format?: TableFormat): PastedTable {
@@ -78,14 +78,35 @@ export function readPastedTable(text: string, format?: TableFormat): PastedTable
   return { format: chosen, rows, unclosedQuoteAt: parsed.unclosedQuoteAt };
 }
 
-/** 先頭の 20 行のどこか（引用符の外）にタブがあるか。定義書は、タブの無い題名の行から始まることがあるため、1 行目だけでは決めない。 */
+/**
+ * タブ区切りとして読むか。先頭の 20 行で、タブのある行とカンマのある行（どちらも引用符の外）を数えて決める。
+ * 定義書は、タブの無い題名の行から始まることがあるため、1 行目だけでは決めない。
+ */
 function hasTab(text: string): boolean {
   let quoted = false;
   let lines = 0;
+  let tabLines = 0;
+  let commaLines = 0;
+  let tabInLine = false;
+  let commaInLine = false;
+  const endLine = () => {
+    if (tabInLine) tabLines++;
+    if (commaInLine) commaLines++;
+    tabInLine = false;
+    commaInLine = false;
+  };
   for (const c of text) {
     if (c === '"') quoted = !quoted;
-    else if (!quoted && c === '\n' && ++lines >= 20) return false;
-    else if (!quoted && c === '\t') return true;
+    else if (quoted) continue;
+    else if (c === '\t') tabInLine = true;
+    else if (c === ',') commaInLine = true;
+    else if (c === '\n') {
+      endLine();
+      if (++lines >= 20) break;
+    }
   }
-  return false;
+  endLine();
+  // タブのある行が、カンマのある行より少ないときは、値にタブを含む CSV と見る。
+  // Excel から貼った表は、どの行にもタブがあり、1,000 のようなカンマも混ざるので、同じ数ならタブ区切りにする。
+  return tabLines > 0 && tabLines >= commaLines;
 }

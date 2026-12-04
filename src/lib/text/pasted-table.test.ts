@@ -27,6 +27,18 @@ describe('readPastedTable', () => {
     expect(table.rows.map((r) => r.cells)).toEqual([['a', 'b'], ['x|y', '1\n2']]);
   });
 
+  it('値にタブを含む CSV は、カンマ区切りとして読む', () => {
+    const table = readPastedTable('id,name,memo\n1,山田,a\tb\n2,佐藤,c');
+    expect(table.format).toBe('csv');
+    expect(table.rows.map((r) => r.cells)).toEqual([['id', 'name', 'memo'], ['1', '山田', 'a\tb'], ['2', '佐藤', 'c']]);
+  });
+
+  it('どの行にもタブとカンマがある表（Excel から貼った金額の表）は、タブ区切りとして読む', () => {
+    const table = readPastedTable('品名\t金額\nりんご\t1,000\nみかん\t2,500');
+    expect(table.format).toBe('tsv');
+    expect(table.rows[1]?.cells).toEqual(['りんご', '1,000']);
+  });
+
   it('閉じていない引用符を知らせる', () => {
     expect(readPastedTable('a\n"b').unclosedQuoteAt).toBe(2);
   });
