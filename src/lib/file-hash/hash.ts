@@ -106,8 +106,15 @@ const VALID_LENGTHS = new Set(Object.values(ALGORITHMS).map((a) => a.hexLength))
 export function extractExpected(text: string): string[] {
   const compact = text.replace(/\s+/g, '').toLowerCase();
   if (/^[0-9a-f]+$/.test(compact) && VALID_LENGTHS.has(compact.length)) return [compact];
+  // certutil の古い形は、見出しの行の下に「ba 78 16 bf …」と 2 桁ごとに空白で区切った値を出す。
+  // 見出しや終わりの行と一緒に貼られても読めるように、行ごとに空白を詰めた値も見る。
+  const spaced = text
+    .toLowerCase()
+    .split(/\r\n|\n|\r/)
+    .map((line) => line.replace(/\s+/g, ''))
+    .filter((line) => /^[0-9a-f]+$/.test(line));
   const found = text.toLowerCase().match(/\b[0-9a-f]{8,128}\b/g) ?? [];
-  return [...new Set(found.filter((h) => VALID_LENGTHS.has(h.length)))];
+  return [...new Set([...spaced, ...found].filter((h) => VALID_LENGTHS.has(h.length)))];
 }
 
 export interface ComputedHash {

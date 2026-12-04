@@ -127,6 +127,13 @@ describe('期待する値との照合', () => {
     expect(extractExpected('違う文字')).toEqual([]);
   });
 
+  it('certutil の古い形（2 桁ごとに空白）を、見出しと終わりの行ごと貼っても読む', () => {
+    const spaced = sha.match(/../g)!.join(' ');
+    const pasted = `SHA256 ハッシュ (対象 setup.txt):\r\n${spaced}\r\nCertUtil: -hashfile コマンドは正常に完了しました。`;
+    expect(extractExpected(pasted)).toEqual([sha]);
+    expect(checkExpected(pasted, computed)).toMatchObject({ kind: 'match', matches: [computed[0]] });
+  });
+
   it('合う、合わない、読めないを返す', () => {
     expect(checkExpected('', computed)).toEqual({ kind: 'empty' });
     expect(checkExpected('xyz', computed)).toEqual({ kind: 'unreadable' });
